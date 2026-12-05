@@ -1,0 +1,218 @@
+{% extends 'base.html' %}
+{% block title %}{{ other.username }} • Connectly{% endblock %}
+{% block body %}
+<div class="chat-wrap">
+    <header class="chat-head">
+        <a href="{% url 'inbox' %}" class="chat-back" aria-label="Back">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </a>
+        <a href="{% url 'profile' other.username %}" class="chat-who">
+            <span class="eared sm">
+                <span class="chat-av">
+                    {% if other.profile.avatar %}<img src="{{ other.profile.avatar.url }}" alt="">{% else %}{{ other.username|first|upper }}{% endif %}
+                </span>
+            </span>
+                        <span class="chat-namecol">
+                <span class="chat-name">{{ other.username }}</span>
+                <span class="chat-typing" id="chat-typing" style="display:none;">typing<i>.</i><i>.</i><i>.</i></span>
+            </span>
+        </a>
+    </header>
+
+    <div class="chat-box" id="chat-box"></div>
+
+    <div class="reply-bar" id="reply-bar" style="display:none;">
+        <span id="reply-text"></span>
+        <button type="button" id="reply-cancel" aria-label="Cancel reply">✕</button>
+    </div>
+
+    <form class="chat-form" id="chat-form" autocomplete="off">
+        <input type="text" id="chat-input" placeholder="Message..." maxlength="1000">
+        <button type="submit" class="chat-send" aria-label="Send">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>
+        </button>
+    </form>
+</div>
+
+<script>
+var other = "{{ other.username }}";
+var csrf = '{{ csrf_token }}';
+var box = document.getElementById('chat-box');
+var input = document.getElementById('chat-input');
+var replyId = null, lastSig = '', first = true;
+
+var HEART = '<svg width="14" height="14" viewBox="0 0 24 24"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs><path fill="url(#hg)" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+var HEART_LINE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+var REPLY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>';
+var TRASH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+
+var SLEEP_CAT = '<svg viewBox="0 0 170 110" width="170" height="110">' +
+  '<path d="M128 82 Q154 76 146 50" stroke="#fbbf24" stroke-width="9" fill="none" stroke-linecap="round"/>' +
+  '<ellipse cx="82" cy="80" rx="54" ry="26" fill="#fde68a"/><circle cx="52" cy="68" r="25" fill="#fde68a"/>' +
+  '<polygon points="32,52 36,30 52,46" fill="#fde68a"/><polygon points="38,48 40,37 48,45" fill="#fbcfe8"/>' +
+  '<polygon points="52,46 68,30 74,54" fill="#fde68a"/><polygon points="56,46 66,37 70,50" fill="#fbcfe8"/>' +
+  '<path d="M40 68 q5 5 10 0" stroke="#3b2a4d" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+  '<path d="M56 68 q5 5 10 0" stroke="#3b2a4d" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+  '<ellipse cx="53" cy="75" rx="2.4" ry="1.7" fill="#f472b6"/>' +
+  '<ellipse cx="38" cy="75" rx="4" ry="2.4" fill="#f9a8d4" opacity=".7"/><ellipse cx="68" cy="75" rx="4" ry="2.4" fill="#f9a8d4" opacity=".7"/>' +
+  '<text class="zz" x="104" y="36" font-size="18" fill="#a78bfa" font-family="Poppins, sans-serif" font-weight="600">z</text>' +
+  '<text class="zz z2" x="120" y="22" font-size="13" fill="#f472b6" font-family="Poppins, sans-serif" font-weight="600">z</text></svg>';
+
+function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+}
+
+function iconBtn(svg, label, fn) {
+    var b = el('button', 'm-act');
+    b.type = 'button';
+    b.setAttribute('aria-label', label);
+    b.innerHTML = svg;
+    b.addEventListener('click', function (e) { e.stopPropagation(); fn(); });
+    return b;
+}
+
+function render(list) {
+    var sig = JSON.stringify(list);
+    if (sig === lastSig) return;
+    lastSig = sig;
+    var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
+    box.innerHTML = '';
+
+    if (!list.length) {
+        var empty = el('div', 'chat-empty');
+        empty.innerHTML = SLEEP_CAT;
+        empty.appendChild(el('p', '', 'Say hi to ' + other + '!'));
+        box.appendChild(empty);
+    }
+
+    var lastMine = -1;
+    list.forEach(function (m, i) { if (m.mine) lastMine = i; });
+
+    list.forEach(function (m, i) {
+        var row = el('div', 'm-row ' + (m.mine ? 'mine' : 'theirs'));
+        var col = el('div', 'm-col');
+
+        if (m.reply) {
+            col.appendChild(el('div', 'm-reply', (m.reply.mine ? 'You' : other) + ': ' + m.reply.text));
+        }
+
+        var card = null, bubble = null;
+
+        if (m.post) {
+            card = el('a', 'm-post');
+            card.href = '/post/' + m.post.id + '/';
+            card.appendChild(el('div', 'm-post-author', m.post.author));
+            if (m.post.image) {
+                var im = document.createElement('img');
+                im.src = m.post.image;
+                card.appendChild(im);
+            }
+            if (m.post.text) card.appendChild(el('div', 'm-post-text', m.post.text));
+            col.appendChild(card);
+        }
+
+        if (m.text) {
+            bubble = el('div', 'm-bubble', m.text);
+            col.appendChild(bubble);
+        }
+
+                if (m.reel) {
+            card = el('a', 'm-post m-reel');
+            card.href = '/reels/';
+            card.appendChild(el('div', 'm-post-author', 'Reel by ' + m.reel.author));
+            var rb = el('div', 'm-reel-body');
+            rb.innerHTML = '<svg width="38" height="38" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>';
+            card.appendChild(rb);
+            if (m.reel.caption) card.appendChild(el('div', 'm-post-text', m.reel.caption));
+            col.insertBefore(card, bubble || null);
+        }
+
+        var target = bubble || card;
+        if (target) {
+            target.classList.add('m-target');
+            if (m.hearted) {
+                var h = el('span', 'm-heart');
+                h.innerHTML = HEART;
+                target.appendChild(h);
+            }
+            target.addEventListener('dblclick', function () { heart(m.id); });
+            if (bubble) bubble.addEventListener('click', function () { row.classList.toggle('show'); });
+        }
+
+        var meta = el('div', 'm-meta');
+        meta.appendChild(el('span', 'm-time', m.time));
+        meta.appendChild(iconBtn(REPLY, 'Reply', function () { startReply(m); }));
+        meta.appendChild(iconBtn(HEART_LINE, 'React', function () { heart(m.id); }));
+        if (m.mine) meta.appendChild(iconBtn(TRASH, 'Unsend', function () { unsend(m.id); }));
+        col.appendChild(meta);
+
+        if (i === lastMine && m.read) col.appendChild(el('div', 'm-seen', 'Seen'));
+
+        row.appendChild(col);
+        box.appendChild(row);
+    });
+
+    if (nearBottom || first) { box.scrollTop = box.scrollHeight; first = false; }
+}
+
+function poll() {
+    fetch('/messages/' + other + '/poll/')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+        render(d.messages);
+        document.getElementById('chat-typing').style.display = d.typing ? 'block' : 'none';
+    });
+}
+
+function heart(id) {
+    fetch('/messages/react/' + id + '/', { method: 'POST', headers: { 'X-CSRFToken': csrf } })
+    .then(poll);
+}
+
+function unsend(id) {
+    if (!confirm('Unsend this message?')) return;
+    fetch('/messages/unsend/' + id + '/', { method: 'POST', headers: { 'X-CSRFToken': csrf } })
+    .then(poll);
+}
+
+function startReply(m) {
+    replyId = m.id;
+    var label = m.text ? m.text.slice(0, 50) : 'a post';
+    document.getElementById('reply-text').textContent = 'Replying to ' + (m.mine ? 'yourself' : other) + ': ' + label;
+    document.getElementById('reply-bar').style.display = 'flex';
+    input.focus();
+}
+function cancelReply() {
+    replyId = null;
+    document.getElementById('reply-bar').style.display = 'none';
+}
+document.getElementById('reply-cancel').addEventListener('click', cancelReply);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cancelReply(); });
+
+document.getElementById('chat-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = input.value.trim();
+    if (!text) return;
+    var fd = new FormData();
+    fd.append('text', text);
+    if (replyId) fd.append('reply_to', replyId);
+    input.value = '';
+    cancelReply();
+    first = true;
+    fetch('/messages/' + other + '/send/', { method: 'POST', headers: { 'X-CSRFToken': csrf }, body: fd })
+    .then(poll);
+});
+var lastTyping = 0;
+input.addEventListener('input', function () {
+    var now = Date.now();
+    if (now - lastTyping < 2000) return;
+    lastTyping = now;
+    fetch('/messages/' + other + '/typing/', { method: 'POST', headers: { 'X-CSRFToken': csrf } });
+});
+poll();
+setInterval(poll, 2500);
+</script>
+{% endblock %}

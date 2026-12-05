@@ -1,0 +1,434 @@
+{% extends 'base.html' %}
+{% block title %}Reels • Connectly{% endblock %}
+{% block content %}
+
+<div class="reels-top">
+    <h2 class="reels-title">Reels</h2>
+
+    <div class="watch-pill" id="watch-pill">
+        <svg viewBox="0 0 48 40" width="34" height="28">
+            <polygon points="8,16 10,3 20,11" fill="#ffd9b8"/><polygon points="40,16 38,3 28,11" fill="#ffd9b8"/>
+            <polygon points="11,12 11.5,6 16,10" fill="#ffb3c6"/><polygon points="37,12 36.5,6 32,10" fill="#ffb3c6"/>
+            <circle cx="24" cy="23" r="15" fill="#ffe5cc"/>
+            <path d="M15 22 q3 -3 6 0" stroke="#5b3a4a" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M27 22 q3 -3 6 0" stroke="#5b3a4a" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <ellipse cx="24" cy="27" rx="2" ry="1.4" fill="#ff8fab"/>
+            <ellipse cx="12.5" cy="27" rx="3" ry="2" fill="#ffb3c6" opacity=".8"/><ellipse cx="35.5" cy="27" rx="3" ry="2" fill="#ffb3c6" opacity=".8"/>
+        </svg>
+        <span><b id="watch-count">0</b> watched today</span>
+    </div>
+
+    <div class="reels-top-actions">
+        <button type="button" id="sound-btn" class="reels-icon" aria-label="Sound">
+            <svg id="sound-off" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/></svg>
+            <svg id="sound-on" style="display:none;" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+        </button>
+        <a href="{% url 'create_story' %}?mode=reel" class="reels-icon" aria-label="Create reel">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg>
+        </a>
+    </div>
+</div>
+
+<div class="reels-feed" id="reels-feed">
+    {% for reel in reels %}
+    <section class="reel-item" data-id="{{ reel.id }}">
+        <div class="reel-stage">
+            <video src="{{ reel.video.url }}" loop muted playsinline preload="metadata"></video>
+
+            <div class="reel-flash" style="display:none;">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+            </div>
+
+            <div class="reel-actions">
+                <button type="button" class="r-btn r-like {% if reel.id in liked_ids %}on{% endif %}" aria-label="Like">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+                </button>
+                <span class="r-count r-like-count">{{ reel.likes.count }}</span>
+
+                <button type="button" class="r-btn r-comment" aria-label="Comments">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l2-5.2A8.4 8.4 0 1 1 21 11.5z"/></svg>
+                </button>
+                <span class="r-count" id="ccount-{{ reel.id }}">{{ reel.comments.count }}</span>
+
+                <button type="button" class="r-btn r-repost {% if reel.id in reposted_ids %}on{% endif %}" aria-label="Repost">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>
+                </button>
+                <span class="r-count r-repost-count">{{ reel.reposts.count }}</span>
+
+                <button type="button" class="r-btn r-send" aria-label="Send">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                </button>
+
+                <button type="button" class="r-btn r-save {% if reel.id in saved_ids %}on{% endif %}" aria-label="Save">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                </button>
+
+                {% if reel.author == user %}
+                <div class="r-more">
+                    <button type="button" class="r-btn r-dots" aria-label="More">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                    </button>
+                    <div class="r-menu" style="display:none;">
+                        <button type="button" class="r-delete">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                            Delete
+                        </button>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="reel-caption">
+                <a href="{% url 'profile' reel.author.username %}" class="reel-author">
+                    <span class="reel-user-av">
+                        {% if reel.author.profile.avatar %}
+                            <img src="{{ reel.author.profile.avatar.url }}" alt="">
+                        {% else %}
+                            {{ reel.author.username|first|upper }}
+                        {% endif %}
+                    </span>
+                    {{ reel.author.username }}
+                </a>
+                {% if reel.caption %}<p>{{ reel.caption }}</p>{% endif %}
+            </div>
+
+            <div class="rp-wrap">
+                <div class="rp-track"><div class="rp-fill"></div></div>
+                <div class="rp-mascot" data-type="{% if forloop.counter|divisibleby:2 %}bunny{% else %}cat{% endif %}"></div>
+            </div>
+        </div>
+    </section>
+    {% empty %}
+    <div class="empty-feed">
+        <h3>No reels yet 🎬</h3>
+        <p>Tap the + button above to upload the first one!</p>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- sheets -->
+<div class="rs-back" id="rs-back" style="display:none;"></div>
+
+<div class="rs-sheet" id="rs-comments" style="display:none;">
+    <div class="rs-handle"></div>
+    <div class="rs-title">Comments</div>
+    <div class="rs-list" id="rs-clist"></div>
+    <form class="rs-form" id="rs-cform" autocomplete="off">
+        <input type="text" id="rs-cinput" placeholder="Add a comment..." maxlength="500">
+        <button type="submit">Post</button>
+    </form>
+</div>
+
+<div class="rs-sheet" id="rs-share" style="display:none;">
+    <div class="rs-handle"></div>
+    <div class="rs-title">Send to</div>
+    <div class="rs-list" id="rs-slist"></div>
+</div>
+
+<script>
+var csrfToken = '{{ csrf_token }}';
+var soundOn = false;
+var feed = document.getElementById('reels-feed');
+var items = Array.prototype.slice.call(document.querySelectorAll('.reel-item'));
+
+function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+}
+function postJson(url, cb) {
+    fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrfToken } })
+    .then(function (r) { return r.json(); }).then(cb);
+}
+
+/* ----- cute mascots (own artwork) ----- */
+var CAT = '<svg class="mascot-svg" viewBox="0 0 64 46" width="58" height="42">' +
+'<g class="m-tail"><path d="M10 30 C-2 28 0 12 11 16" stroke="#ffc08f" stroke-width="5" fill="none" stroke-linecap="round"/></g>' +
+'<g class="m-leg l1"><rect x="16" y="34" width="6" height="10" rx="3" fill="#ffc08f"/></g>' +
+'<g class="m-leg l2"><rect x="33" y="34" width="6" height="10" rx="3" fill="#ffc08f"/></g>' +
+'<ellipse cx="28" cy="31" rx="17" ry="10" fill="#ffd9b8"/>' +
+'<path d="M20 25 q2 4 0 8 M27 24 q2 4 0 9" stroke="#ffc08f" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+'<polygon points="40,14 42,2 51,10" fill="#ffd9b8"/><polygon points="52,10 61,2 62,15" fill="#ffd9b8"/>' +
+'<polygon points="43,11 44,6 48,10" fill="#ffb3c6"/><polygon points="55,10 59,6 59,12" fill="#ffb3c6"/>' +
+'<circle cx="51" cy="22" r="13" fill="#ffe5cc"/>' +
+'<path d="M42.5 21 q3 -3.4 6 0" stroke="#5b3a4a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+'<path d="M53.5 21 q3 -3.4 6 0" stroke="#5b3a4a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+'<ellipse cx="51" cy="26" rx="2" ry="1.4" fill="#ff8fab"/>' +
+'<path d="M48.5 28 q2.5 2.5 5 0" stroke="#5b3a4a" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+'<ellipse cx="42" cy="26.5" rx="3" ry="2" fill="#ffb3c6" opacity=".85"/><ellipse cx="60" cy="26.5" rx="3" ry="2" fill="#ffb3c6" opacity=".85"/>' +
+'<path d="M44 9 l-4 -3 l1 6z M44 9 l4 -3 l-1 6z" fill="#ff8fab"/><circle cx="44" cy="9" r="1.6" fill="#ff6f91"/>' +
+'</svg>';
+
+var BUNNY = '<svg class="mascot-svg" viewBox="0 0 64 50" width="58" height="46">' +
+'<circle cx="8" cy="36" r="5" fill="#fff"/>' +
+'<g class="m-leg l1"><rect x="16" y="38" width="6" height="10" rx="3" fill="#d9ccff"/></g>' +
+'<g class="m-leg l2"><rect x="33" y="38" width="6" height="10" rx="3" fill="#d9ccff"/></g>' +
+'<ellipse cx="28" cy="36" rx="17" ry="10" fill="#efe8ff"/>' +
+'<ellipse cx="45" cy="10" rx="4" ry="11" fill="#efe8ff" transform="rotate(-10 45 10)"/>' +
+'<ellipse cx="45" cy="11" rx="2" ry="7.5" fill="#ffb3c6" transform="rotate(-10 45 11)"/>' +
+'<ellipse cx="56" cy="11" rx="4" ry="11" fill="#efe8ff" transform="rotate(10 56 11)"/>' +
+'<ellipse cx="56" cy="12" rx="2" ry="7.5" fill="#ffb3c6" transform="rotate(10 56 12)"/>' +
+'<circle cx="51" cy="29" r="13" fill="#faf7ff"/>' +
+'<path d="M42.5 28 q3 -3.4 6 0" stroke="#5b3a4a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+'<path d="M53.5 28 q3 -3.4 6 0" stroke="#5b3a4a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+'<ellipse cx="51" cy="32.5" rx="2" ry="1.4" fill="#ff8fab"/>' +
+'<path d="M48.5 34.5 q2.5 2.5 5 0" stroke="#5b3a4a" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+'<ellipse cx="42" cy="33" rx="3" ry="2" fill="#ffb3c6" opacity=".85"/><ellipse cx="60" cy="33" rx="3" ry="2" fill="#ffb3c6" opacity=".85"/>' +
+'</svg>';
+
+items.forEach(function (item) {
+    var m = item.querySelector('.rp-mascot');
+    m.innerHTML = (m.dataset.type === 'bunny') ? BUNNY : CAT;
+});
+
+/* ----- like burst ----- */
+var KH = '<svg viewBox="0 0 100 90" width="130" height="117"><defs><linearGradient id="kh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8fab"/><stop offset="1" stop-color="#b79cff"/></linearGradient></defs><path d="M50 85 C10 55 2 30 18 15 C32 3 46 12 50 24 C54 12 68 3 82 15 C98 30 90 55 50 85Z" fill="url(#kh)"/><circle cx="37" cy="42" r="4.5" fill="#3b2a4d"/><circle cx="63" cy="42" r="4.5" fill="#3b2a4d"/><circle cx="38.6" cy="40.4" r="1.5" fill="#fff"/><circle cx="64.6" cy="40.4" r="1.5" fill="#fff"/><ellipse cx="27" cy="52" rx="6" ry="3.6" fill="#fff" opacity=".45"/><ellipse cx="73" cy="52" rx="6" ry="3.6" fill="#fff" opacity=".45"/><path d="M43 53 Q50 62 57 53" stroke="#3b2a4d" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>';
+var SPARK = '<svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 0L12.5 7.5L20 10L12.5 12.5L10 20L7.5 12.5L0 10L7.5 7.5Z" fill="COLOR"/></svg>';
+var MINI = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" fill="COLOR"/></svg>';
+var COLORS = ['#ff8fab', '#b79cff', '#ffc08f', '#ffd166', '#fb7185'];
+
+function burst(stage) {
+    var box = el('div', 'burst');
+    box.innerHTML = '<div class="burst-heart">' + KH + '</div>';
+    for (var i = 0; i < 12; i++) {
+        var p = el('span', 'burst-bit');
+        p.innerHTML = (i % 2 === 0 ? MINI : SPARK).replace('COLOR', COLORS[i % COLORS.length]);
+        var a = (i / 12) * Math.PI * 2, d = 90 + Math.random() * 60;
+        p.style.setProperty('--dx', Math.cos(a) * d + 'px');
+        p.style.setProperty('--dy', Math.sin(a) * d - 30 + 'px');
+        box.appendChild(p);
+    }
+    stage.appendChild(box);
+    setTimeout(function () { box.remove(); }, 1200);
+}
+
+/* ----- watched-today counter ----- */
+var dayKey = 'reelsSeen:' + new Date().toLocaleDateString('en-CA');
+var seen = [];
+try { seen = JSON.parse(localStorage.getItem(dayKey) || '[]'); } catch (e) { seen = []; }
+var countEl = document.getElementById('watch-count');
+countEl.textContent = seen.length;
+
+function markSeen(id) {
+    if (seen.indexOf(id) !== -1) return;
+    seen.push(id);
+    try { localStorage.setItem(dayKey, JSON.stringify(seen)); } catch (e) {}
+    countEl.textContent = seen.length;
+    var pill = document.getElementById('watch-pill');
+    pill.classList.remove('bump');
+    void pill.offsetWidth;
+    pill.classList.add('bump');
+}
+
+/* ----- sheets ----- */
+var rsBack = document.getElementById('rs-back');
+var cSheet = document.getElementById('rs-comments');
+var sSheet = document.getElementById('rs-share');
+var cList = document.getElementById('rs-clist');
+var sList = document.getElementById('rs-slist');
+var curReel = null;
+
+function closeSheets() {
+    rsBack.style.display = 'none';
+    cSheet.style.display = 'none';
+    sSheet.style.display = 'none';
+}
+rsBack.addEventListener('click', closeSheets);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheets(); });
+
+function avatarEl(p) {
+    var av = el('span', 'rs-av');
+    if (p.avatar) {
+        var im = document.createElement('img');
+        im.src = p.avatar;
+        av.appendChild(im);
+    } else {
+        av.textContent = p.username.charAt(0).toUpperCase();
+    }
+    return av;
+}
+
+function renderComments(d) {
+    cList.innerHTML = '';
+    if (!d.comments.length) cList.appendChild(el('p', 'rs-note', 'No comments yet. Be the first!'));
+    d.comments.forEach(function (c) {
+        var row = el('div', 'rs-comment');
+        row.appendChild(avatarEl(c));
+        var body = el('div', 'rs-cbody');
+        var a = el('a', 'rs-cuser', c.username);
+        a.href = c.url;
+        body.appendChild(a);
+        body.appendChild(el('span', '', ' ' + c.text));
+        row.appendChild(body);
+        cList.appendChild(row);
+    });
+    cList.scrollTop = cList.scrollHeight;
+    var cc = document.getElementById('ccount-' + curReel);
+    if (cc) cc.textContent = d.count;
+}
+
+function openComments(id) {
+    curReel = id;
+    rsBack.style.display = 'block';
+    sSheet.style.display = 'none';
+    cSheet.style.display = 'flex';
+    cList.innerHTML = '<p class="rs-note">Loading...</p>';
+    fetch('/reels/comments/' + id + '/').then(function (r) { return r.json(); }).then(renderComments);
+}
+
+document.getElementById('rs-cform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var input = document.getElementById('rs-cinput');
+    var text = input.value.trim();
+    if (!text) return;
+    var fd = new FormData();
+    fd.append('text', text);
+    input.value = '';
+    fetch('/reels/comments/' + curReel + '/', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: fd })
+    .then(function (r) { return r.json(); }).then(renderComments);
+});
+
+function openShare(id) {
+    curReel = id;
+    rsBack.style.display = 'block';
+    cSheet.style.display = 'none';
+    sSheet.style.display = 'flex';
+    sList.innerHTML = '<p class="rs-note">Loading...</p>';
+    fetch('/share/targets/').then(function (r) { return r.json(); }).then(function (d) {
+        sList.innerHTML = '';
+        if (!d.people.length) { sList.appendChild(el('p', 'rs-note', 'Follow someone first to send them reels.')); return; }
+        d.people.forEach(function (p) {
+            var row = el('div', 'rs-person');
+            row.appendChild(avatarEl(p));
+            row.appendChild(el('span', 'rs-pname', p.username));
+            var btn = el('button', 'rs-send', 'Send');
+            btn.type = 'button';
+            btn.addEventListener('click', function () {
+                btn.disabled = true;
+                btn.textContent = '...';
+                postJson('/share/reel/' + curReel + '/' + p.username + '/', function () {
+                    btn.textContent = 'Sent';
+                    btn.classList.add('sent');
+                });
+            });
+            row.appendChild(btn);
+            sList.appendChild(row);
+        });
+    });
+}
+
+/* ----- per reel wiring ----- */
+function doLike(item, showBurst) {
+    var id = item.dataset.id;
+    var btn = item.querySelector('.r-like');
+    postJson('/reels/like/' + id + '/', function (d) {
+        btn.classList.toggle('on', d.liked);
+        item.querySelector('.r-like-count').textContent = d.count;
+        if (d.liked && showBurst) burst(item.querySelector('.reel-stage'));
+    });
+}
+
+items.forEach(function (item) {
+    var id = item.dataset.id;
+    var video = item.querySelector('video');
+    var stage = item.querySelector('.reel-stage');
+    var flash = item.querySelector('.reel-flash');
+
+    item.querySelector('.r-like').addEventListener('click', function () { doLike(item, true); });
+    item.querySelector('.r-comment').addEventListener('click', function () { openComments(id); });
+    item.querySelector('.r-send').addEventListener('click', function () { openShare(id); });
+
+    item.querySelector('.r-save').addEventListener('click', function () {
+        var b = this;
+        postJson('/reels/save/' + id + '/', function (d) { b.classList.toggle('on', d.saved); });
+    });
+
+    item.querySelector('.r-repost').addEventListener('click', function () {
+        var b = this;
+        postJson('/reels/repost/' + id + '/', function (d) {
+            b.classList.toggle('on', d.reposted);
+            item.querySelector('.r-repost-count').textContent = d.count;
+        });
+    });
+
+    var dots = item.querySelector('.r-dots');
+    if (dots) {
+        var menu = item.querySelector('.r-menu');
+        dots.addEventListener('click', function (e) {
+            e.stopPropagation();
+            menu.style.display = (menu.style.display === 'none') ? 'block' : 'none';
+        });
+        item.querySelector('.r-delete').addEventListener('click', function () {
+            menu.style.display = 'none';
+            confirmDelete('Delete this reel?', "It will be removed for everyone and can't be brought back.", function () {
+                deleteRequest('/reels/delete/' + id + '/', function () { item.remove(); });
+            });
+        });
+    }
+
+    video.addEventListener('click', function () {
+        if (video.paused) { video.play(); } else { video.pause(); }
+        flash.style.display = 'flex';
+        flash.classList.remove('flash-go');
+        void flash.offsetWidth;
+        flash.classList.add('flash-go');
+        setTimeout(function () { flash.style.display = 'none'; }, 500);
+    });
+
+    video.addEventListener('dblclick', function () {
+        if (!item.querySelector('.r-like').classList.contains('on')) { doLike(item, true); }
+        else { burst(stage); }
+    });
+
+    video.addEventListener('play', function () { item.classList.add('is-playing'); });
+    video.addEventListener('pause', function () { item.classList.remove('is-playing'); });
+});
+document.addEventListener('click', function () {
+    document.querySelectorAll('.r-menu').forEach(function (m) { m.style.display = 'none'; });
+});
+
+/* ----- smooth progress + mascot (every frame) ----- */
+var active = null;
+function frame() {
+    if (active && active.video.duration) {
+        var p = active.video.currentTime / active.video.duration;
+        active.fill.style.transform = 'scaleX(' + p + ')';
+        active.mascot.style.transform = 'translate3d(' + (p * active.wrap.clientWidth) + 'px,0,0)';
+    }
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+        var item = e.target;
+        var video = item.querySelector('video');
+        if (e.isIntersecting) {
+            video.muted = !soundOn;
+            video.play().catch(function () {});
+            active = {
+                video: video,
+                fill: item.querySelector('.rp-fill'),
+                mascot: item.querySelector('.rp-mascot'),
+                wrap: item.querySelector('.rp-wrap')
+            };
+            markSeen(item.dataset.id);
+        } else {
+            video.pause();
+            video.currentTime = 0;
+            if (active && active.video === video) active = null;
+        }
+    });
+}, { root: feed, threshold: 0.7 });
+items.forEach(function (item) { io.observe(item); });
+
+/* ----- sound ----- */
+document.getElementById('sound-btn').addEventListener('click', function () {
+    soundOn = !soundOn;
+    document.querySelectorAll('.reel-item video').forEach(function (v) { v.muted = !soundOn; });
+    document.getElementById('sound-on').style.display = soundOn ? 'block' : 'none';
+    document.getElementById('sound-off').style.display = soundOn ? 'none' : 'block';
+});
+</script>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Search • Connectly{% endblock %}
+{% block content %}
+
+<form method="get" action="{% url 'search' %}" class="search-box">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+    <input type="text" name="q" value="{{ query }}" placeholder="Search people or #tags..." autocomplete="off">
+    <button type="submit">Search</button>
+</form>
+
+{% if is_tag %}
+    <p class="tag-title">{{ query }}</p>
+    {% if tag_posts %}
+    <div class="profile-grid">
+        {% for p in tag_posts %}
+        <a href="{% url 'post_detail' p.id %}" class="grid-item">
+            {% if p.image %}<img src="{{ p.image.url }}" alt="">{% else %}<div class="grid-text">{{ p.content|truncatechars:90 }}</div>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-feed"><h3>No posts with {{ query }}</h3><p>Be the first to use it!</p></div>
+    {% endif %}
+
+{% elif query %}
+    {% for person in results %}
+    <div class="person-row">
+        <a href="{% url 'profile' person.username %}" class="person-left">
+            <div class="person-avatar">
+                {% if person.profile.avatar %}<img src="{{ person.profile.avatar.url }}" alt="">{% else %}<div class="avatar-letter">{{ person.username|first|upper }}</div>{% endif %}
+            </div>
+            <div>
+                <div class="person-name">{{ person.username }}</div>
+                {% if person.profile.bio %}<div class="person-bio">{{ person.profile.bio|truncatechars:50 }}</div>{% endif %}
+            </div>
+        </a>
+        {% if person == user %}<span class="person-you">You</span>
+        {% elif person.id in following_ids %}<span class="person-status">Following</span>{% endif %}
+    </div>
+    {% empty %}
+    <div class="empty-feed"><h3>No one found</h3><p>Try a different name.</p></div>
+    {% endfor %}
+
+{% else %}
+    <p class="inbox-label">Explore</p>
+    {% if explore %}
+    <div class="profile-grid">
+        {% for p in explore %}
+        <a href="{% url 'post_detail' p.id %}" class="grid-item"><img src="{{ p.image.url }}" alt=""></a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-feed"><h3>Nothing to explore yet</h3><p>Posts with photos will show up here.</p></div>
+    {% endif %}
+{% endif %}
+
+{% endblock %}

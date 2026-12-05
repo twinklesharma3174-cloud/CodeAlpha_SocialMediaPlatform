@@ -1,0 +1,247 @@
+{% extends 'base.html' %}
+{% block title %}{{ owner.username }}'s story • Connectly{% endblock %}
+{% block body %}
+<div class="sv-wrap" id="sv-wrap">
+    <div class="sv-stage">
+
+        <div class="sv-bars">
+            {% for item in items %}
+            <div class="sv-bar"><div class="sv-bar-fill"></div></div>
+            {% endfor %}
+        </div>
+
+        <div class="sv-header">
+            <div class="sv-user">
+                <div class="sv-avatar">
+                    {% if owner.profile.avatar %}
+                        <img src="{{ owner.profile.avatar.url }}" alt="">
+                    {% else %}
+                        <div class="avatar-letter">{{ owner.username|first|upper }}</div>
+                    {% endif %}
+                </div>
+                <span class="sv-name">{{ owner.username }}</span>
+            </div>
+            <div class="sv-head-right">
+                {% if is_owner %}
+                <button type="button" class="sv-del" id="sv-del" aria-label="Delete story">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                </button>
+                {% endif %}
+                <a href="{% url 'home' %}" class="sv-close" id="sv-close" aria-label="Close">✕</a>
+            </div>
+        </div>
+
+        {% for item in items %}
+        <div class="sv-slide" data-id="{{ item.id }}" data-views="{{ item.view_count }}" style="display:none;">
+            {% if item.is_video %}
+                <video src="{{ item.url }}" playsinline></video>
+            {% else %}
+                <img src="{{ item.url }}" alt="">
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="sv-tap sv-tap-left" id="sv-prev"></div>
+        <div class="sv-tap sv-tap-right" id="sv-next"></div>
+
+        {% if is_owner %}
+        <button type="button" class="sv-views-btn" id="sv-views-btn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span id="sv-views-count">0</span>
+        </button>
+
+        <div class="sv-sheet-backdrop" id="sv-backdrop" style="display:none;"></div>
+        <div class="sv-sheet" id="sv-sheet" style="display:none;">
+            <div class="sv-sheet-head">
+                <strong id="sv-sheet-title">Viewers</strong>
+                <button type="button" id="sv-sheet-close" aria-label="Close">✕</button>
+            </div>
+            <div class="sv-sheet-list" id="sv-sheet-list"></div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if is_owner %}
+<div class="cd-back" id="cd-back" style="display:none;">
+    <div class="cd-card">
+        <div class="cd-icon">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        </div>
+        <h3>Delete this story?</h3>
+        <p>It will be removed for everyone and can't be brought back.</p>
+        <div class="cd-btns">
+            <button type="button" id="cd-cancel" class="cd-cancel">Cancel</button>
+            <button type="button" id="cd-ok" class="cd-ok">Delete</button>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+var slides = document.querySelectorAll('.sv-slide');
+var fills = document.querySelectorAll('.sv-bar-fill');
+var current = 0;
+var timer = null;
+var sheetOpen = false;
+var homeUrl = "{% url 'home' %}";
+var csrf = '{{ csrf_token }}';
+var isOwner = "{% if is_owner %}true{% else %}false{% endif %}";
+
+function clearTimer() { if (timer) { clearTimeout(timer); timer = null; } }
+
+function animateBar(fill, seconds) {
+    fill.style.transition = 'none';
+    fill.style.width = '0%';
+    void fill.offsetWidth;
+    fill.style.transition = 'width ' + seconds + 's linear';
+    fill.style.width = '100%';
+}
+
+function show(i) {
+    clearTimer();
+    current = i;
+
+    slides.forEach(function (s, idx) {
+        s.style.display = (idx === i) ? 'flex' : 'none';
+        var v = s.querySelector('video');
+        if (v && idx !== i) { v.pause(); v.currentTime = 0; }
+    });
+
+    fills.forEach(function (f, idx) {
+        f.style.transition = 'none';
+        f.style.width = (idx < i) ? '100%' : '0%';
+    });
+
+    if (isOwner) {
+        document.getElementById('sv-views-count').textContent = slides[i].dataset.views;
+    }
+
+    var video = slides[i].querySelector('video');
+    if (video) {
+        var start = function () {
+            var secs = video.duration && isFinite(video.duration) ? video.duration : 5;
+            animateBar(fills[i], secs);
+            video.play();
+        };
+        if (video.readyState >= 1) { start(); }
+        else { video.addEventListener('loadedmetadata', start, { once: true }); }
+        video.onended = next;
+    } else {
+        animateBar(fills[i], 5);
+        timer = setTimeout(next, 5000);
+    }
+}
+
+function next() {
+    if (sheetOpen) return;
+    if (current < slides.length - 1) { show(current + 1); }
+    else { window.location.href = homeUrl; }
+}
+
+function prev() {
+    if (sheetOpen) return;
+    if (current > 0) { show(current - 1); }
+    else { show(0); }
+}
+
+document.getElementById('sv-next').addEventListener('click', next);
+document.getElementById('sv-prev').addEventListener('click', prev);
+
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') next();
+    if (e.key === 'ArrowLeft') prev();
+    if (e.key === 'Escape') {
+        if (sheetOpen) { closeAll(); } else { window.location.href = homeUrl; }
+    }
+});
+
+function pauseStory() {
+    sheetOpen = true;
+    clearTimer();
+    var v = slides[current].querySelector('video');
+    if (v) v.pause();
+    fills[current].style.transition = 'none';
+}
+
+function closeAll() {
+    sheetOpen = false;
+    if (isOwner) {
+        document.getElementById('sv-backdrop').style.display = 'none';
+        document.getElementById('sv-sheet').style.display = 'none';
+        document.getElementById('cd-back').style.display = 'none';
+    }
+    show(current);
+}
+
+if (isOwner) {
+    /* ----- viewers list ----- */
+    function openSheet() {
+        pauseStory();
+        document.getElementById('sv-backdrop').style.display = 'block';
+        document.getElementById('sv-sheet').style.display = 'block';
+
+        var list = document.getElementById('sv-sheet-list');
+        list.innerHTML = '<p class="sv-empty">Loading...</p>';
+
+        fetch('/story/viewers/' + slides[current].dataset.id + '/')
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+            document.getElementById('sv-sheet-title').textContent = 'Viewers (' + data.count + ')';
+            list.innerHTML = '';
+            if (!data.viewers.length) { list.innerHTML = '<p class="sv-empty">No views yet</p>'; return; }
+            data.viewers.forEach(function (p) {
+                var row = document.createElement('a');
+                row.href = p.url;
+                row.className = 'sv-person';
+
+                var av = document.createElement('div');
+                av.className = 'sv-person-avatar';
+                if (p.avatar) {
+                    var img = document.createElement('img');
+                    img.src = p.avatar;
+                    av.appendChild(img);
+                } else {
+                    av.textContent = p.username.charAt(0).toUpperCase();
+                }
+
+                var name = document.createElement('span');
+                name.textContent = p.username;
+
+                row.appendChild(av);
+                row.appendChild(name);
+                list.appendChild(row);
+            });
+        });
+    }
+    document.getElementById('sv-views-btn').addEventListener('click', openSheet);
+    document.getElementById('sv-sheet-close').addEventListener('click', closeAll);
+    document.getElementById('sv-backdrop').addEventListener('click', closeAll);
+
+    /* ----- delete story ----- */
+    document.getElementById('sv-del').addEventListener('click', function () {
+        pauseStory();
+        document.getElementById('cd-back').style.display = 'flex';
+    });
+    document.getElementById('cd-cancel').addEventListener('click', closeAll);
+    document.getElementById('cd-ok').addEventListener('click', function () {
+        var id = slides[current].dataset.id;
+        fetch('/story/delete/' + id + '/', { method: 'POST', headers: { 'X-CSRFToken': csrf } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+            if (!d.deleted) return;
+            document.getElementById('cd-back').style.display = 'none';
+            sheetOpen = false;
+            slides[current].remove();
+            document.querySelectorAll('.sv-bar')[current].remove();
+            slides = document.querySelectorAll('.sv-slide');
+            fills = document.querySelectorAll('.sv-bar-fill');
+            if (!slides.length) { window.location.href = homeUrl; return; }
+            show(Math.min(current, slides.length - 1));
+        });
+    });
+}
+
+show(0);
+</script>
+{% endblock %}

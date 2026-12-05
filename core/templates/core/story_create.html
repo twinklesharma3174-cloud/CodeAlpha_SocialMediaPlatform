@@ -1,0 +1,395 @@
+{% extends 'base.html' %}
+{% block title %}Create • Connectly{% endblock %}
+{% block body %}
+<div class="sc-wrap" id="sc-wrap">
+    <div class="sc-stage">
+
+        <video id="cam" autoplay playsinline muted></video>
+        <img id="shot" alt="" style="display:none;">
+        <video id="rec-preview" loop playsinline style="display:none;"></video>
+        <canvas id="canvas" style="display:none;"></canvas>
+
+        <div class="sc-msg" id="sc-msg" style="display:none;"></div>
+
+        <div class="sc-rec-tag" id="rec-tag" style="display:none;">
+            <span class="rec-dot"></span><span id="rec-time">0:00</span>
+        </div>
+
+        <div class="sc-top">
+            <a href="{% url 'home' %}" class="sc-round" aria-label="Close">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </a>
+            <span class="sc-title" id="sc-title">New post</span>
+            <button type="button" class="sc-round" id="flip-btn" aria-label="Flip camera">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-2-3H9L7 7H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M9.5 14a2.8 2.8 0 0 1 5-1.6M14.5 14a2.8 2.8 0 0 1-5 1.6"/></svg>
+            </button>
+        </div>
+
+        <div class="sc-bottom">
+            <div class="sc-filters" id="sc-filters"></div>
+
+            <div class="sc-cap" id="cap-box" style="display:none;">
+                <textarea id="cap-text" rows="2" maxlength="300" placeholder="Write a caption... (optional)"></textarea>
+            </div>
+
+            <div class="sc-controls" id="camera-controls">
+                <label for="gallery-input" class="sc-round sc-gallery" aria-label="Gallery">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="9" r="1.6"/><path d="M21 15l-4.5-4.5L6 21"/></svg>
+                </label>
+                <input type="file" id="gallery-input" accept="image/*" style="display:none;">
+
+                <button type="button" class="sc-capture" id="capture-btn" aria-label="Capture">
+                    <span></span>
+                </button>
+
+                <span class="sc-spacer"></span>
+            </div>
+            <p class="sc-hint" id="sc-hint"></p>
+
+            <div class="sc-controls" id="preview-controls" style="display:none;">
+                <button type="button" class="sc-pill" id="retake-btn">Retake</button>
+                <button type="button" class="sc-share" id="share-btn">Share</button>
+            </div>
+
+            <div class="sc-modes" id="sc-modes">
+                <button type="button" class="sc-mode" data-mode="post">POST</button>
+                <button type="button" class="sc-mode" data-mode="reel">REEL</button>
+                <button type="button" class="sc-mode" data-mode="story">STORY</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+var csrf = '{{ csrf_token }}';
+var URLS = {
+    home: "{% url 'home' %}",
+    reels: "{% url 'reels' %}",
+    story: "{% url 'add_story' %}",
+    reel: "{% url 'upload_reel' %}"
+};
+
+var video = document.getElementById('cam');
+var shot = document.getElementById('shot');
+var recPreview = document.getElementById('rec-preview');
+var canvas = document.getElementById('canvas');
+var msg = document.getElementById('sc-msg');
+var strip = document.getElementById('sc-filters');
+var gallery = document.getElementById('gallery-input');
+
+var createMode = 'post';      // post | reel | story
+var previewKind = 'photo';    // photo | video
+var currentFilter = 'none';
+var facing = 'user';
+var stream = null;
+
+var recorder = null, chunks = [], recBlob = null;
+var recording = false, holdTimer = null, rafId = null, tickTimer = null, recStart = 0;
+
+var MODE_INFO = {
+    post:  { title: 'New post',  hint: 'Tap to take a photo',               accept: 'image/*',       share: 'Share post',  max: 0 },
+    reel:  { title: 'New reel',  hint: 'Tap to start / stop recording',     accept: 'video/*',       share: 'Share reel',  max: 30 },
+    story: { title: 'New story', hint: 'Tap for photo • Hold for video',    accept: 'image/*,video/*', share: 'Share to story ✨', max: 15 }
+};
+
+var FILTERS = [
+    { name: 'Normal',  css: 'none' },
+    { name: 'Sunny',   css: 'saturate(1.4) sepia(0.25) brightness(1.08) contrast(1.05)' },
+    { name: 'Cool',    css: 'saturate(1.2) hue-rotate(-18deg) brightness(1.05)' },
+    { name: 'Candy',   css: 'saturate(1.7) hue-rotate(310deg) brightness(1.1) contrast(0.95)' },
+    { name: 'Dreamy',  css: 'brightness(1.15) contrast(0.85) saturate(1.3)' },
+    { name: 'Vintage', css: 'sepia(0.6) contrast(1.1) brightness(0.95) saturate(1.2)' },
+    { name: 'Mono',    css: 'grayscale(1) contrast(1.15)' },
+    { name: 'Pop',     css: 'saturate(2) contrast(1.2)' }
+];
+
+/* ----- filter bubbles ----- */
+FILTERS.forEach(function (f, i) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sc-filter' + (i === 0 ? ' active' : '');
+    b.innerHTML = '<span class="sc-dot" style="background:linear-gradient(135deg,#f9a8d4,#a78bfa,#fbbf24);filter:' +
+                  (f.css === 'none' ? 'none' : f.css) + '"></span><em>' + f.name + '</em>';
+    b.addEventListener('click', function () {
+        currentFilter = f.css;
+        video.style.filter = f.css;
+        shot.style.filter = f.css;
+        document.querySelectorAll('.sc-filter').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active');
+    });
+    strip.appendChild(b);
+});
+
+/* ----- mode strip ----- */
+function setMode(m) {
+    if (recording) return;
+    createMode = m;
+    var info = MODE_INFO[m];
+    document.querySelectorAll('.sc-mode').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.mode === m);
+    });
+    document.getElementById('sc-title').textContent = info.title;
+    document.getElementById('sc-hint').textContent = info.hint;
+    document.getElementById('share-btn').textContent = info.share;
+    gallery.accept = info.accept;
+}
+document.querySelectorAll('.sc-mode').forEach(function (b) {
+    b.addEventListener('click', function () { setMode(b.dataset.mode); });
+});
+
+/* ----- camera ----- */
+function showMsg(text) { msg.textContent = text; msg.style.display = 'block'; }
+
+function getStream(withAudio) {
+    return navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: withAudio });
+}
+
+function startCamera() {
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showMsg('Camera is not available here. You can pick from the gallery 🖼️');
+        return;
+    }
+    getStream(true)
+    .catch(function () { return getStream(false); })
+    .then(function (s) {
+        stream = s;
+        video.srcObject = s;
+        msg.style.display = 'none';
+        video.classList.toggle('mirror', facing === 'user');
+    })
+    .catch(function () {
+        showMsg('Please allow camera access, or pick from the gallery 🖼️');
+    });
+}
+
+document.getElementById('flip-btn').addEventListener('click', function () {
+    if (recording) return;
+    facing = (facing === 'user') ? 'environment' : 'user';
+    startCamera();
+});
+
+/* ----- screens ----- */
+function showPreviewControls() {
+    video.style.display = 'none';
+    document.getElementById('camera-controls').style.display = 'none';
+    document.getElementById('sc-hint').style.display = 'none';
+    document.getElementById('sc-modes').style.display = 'none';
+    document.getElementById('preview-controls').style.display = 'flex';
+    document.getElementById('cap-box').style.display = (createMode === 'story') ? 'none' : 'block';
+    document.getElementById('flip-btn').style.visibility = 'hidden';
+}
+
+function enterPhotoPreview() {
+    previewKind = 'photo';
+    shot.style.display = 'block';
+    shot.style.filter = currentFilter;
+    recPreview.style.display = 'none';
+    showPreviewControls();
+}
+
+function enterVideoPreview() {
+    previewKind = 'video';
+    shot.style.display = 'none';
+    strip.style.display = 'none';
+    recPreview.src = URL.createObjectURL(recBlob);
+    recPreview.style.display = 'block';
+    recPreview.play();
+    showPreviewControls();
+}
+
+function backToCamera() {
+    recBlob = null;
+    shot.style.display = 'none';
+    recPreview.pause();
+    recPreview.style.display = 'none';
+    video.style.display = 'block';
+    strip.style.display = 'flex';
+    document.getElementById('cap-box').style.display = 'none';
+    document.getElementById('cap-text').value = '';
+    document.getElementById('camera-controls').style.display = 'flex';
+    document.getElementById('sc-hint').style.display = 'block';
+    document.getElementById('sc-modes').style.display = 'flex';
+    document.getElementById('preview-controls').style.display = 'none';
+    document.getElementById('flip-btn').style.visibility = 'visible';
+}
+
+/* ----- photo ----- */
+function takePhoto() {
+    if (!video.videoWidth) return;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.filter = 'none';
+    if (facing === 'user') { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(video, 0, 0);
+    shot.onload = enterPhotoPreview;
+    shot.src = canvas.toDataURL('image/jpeg', 0.95);
+}
+
+/* ----- video ----- */
+function formatTime(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+function startRecording() {
+    if (!video.videoWidth || !window.MediaRecorder) {
+        showMsg('Video recording is not supported in this browser. Try Chrome or Edge.');
+        return;
+    }
+    recording = true;
+    chunks = [];
+    document.getElementById('capture-btn').classList.add('recording');
+    strip.style.display = 'none';
+    document.getElementById('sc-hint').style.display = 'none';
+    document.getElementById('sc-modes').style.display = 'none';
+    document.getElementById('rec-tag').style.display = 'flex';
+    document.getElementById('rec-time').textContent = '0:00';
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    var ctx = canvas.getContext('2d');
+
+    function draw() {
+        ctx.save();
+        ctx.filter = currentFilter;
+        if (facing === 'user') { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+        rafId = requestAnimationFrame(draw);
+    }
+    draw();
+
+    var out = canvas.captureStream(30);
+    if (stream) { stream.getAudioTracks().forEach(function (t) { out.addTrack(t); }); }
+
+    var opts = {};
+    if (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')) {
+        opts.mimeType = 'video/webm;codecs=vp8,opus';
+    }
+    recorder = new MediaRecorder(out, opts);
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = function () {
+        cancelAnimationFrame(rafId);
+        recBlob = new Blob(chunks, { type: 'video/webm' });
+        enterVideoPreview();
+    };
+    recorder.start();
+
+    var limit = MODE_INFO[createMode].max || 15;
+    recStart = Date.now();
+    tickTimer = setInterval(function () {
+        var secs = Math.floor((Date.now() - recStart) / 1000);
+        document.getElementById('rec-time').textContent = formatTime(secs);
+        if (secs >= limit) stopRecording();
+    }, 250);
+}
+
+function stopRecording() {
+    if (!recording) return;
+    recording = false;
+    clearInterval(tickTimer);
+    document.getElementById('capture-btn').classList.remove('recording');
+    document.getElementById('rec-tag').style.display = 'none';
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+}
+
+/* ----- big capture button (behaviour depends on mode) ----- */
+var cap = document.getElementById('capture-btn');
+
+cap.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    if (createMode === 'story') {
+        holdTimer = setTimeout(function () { holdTimer = null; startRecording(); }, 400);
+    }
+});
+cap.addEventListener('pointerup', function () {
+    if (createMode === 'story') {
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; takePhoto(); }
+        else if (recording) { stopRecording(); }
+    } else if (createMode === 'post') {
+        takePhoto();
+    } else {
+        if (recording) { stopRecording(); } else { startRecording(); }
+    }
+});
+cap.addEventListener('pointerleave', function () {
+    if (createMode !== 'story') return;
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    else if (recording) { stopRecording(); }
+});
+cap.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+/* ----- gallery ----- */
+gallery.addEventListener('change', function () {
+    var file = this.files[0];
+    if (!file) return;
+    if (file.type.indexOf('video') === 0) {
+        recBlob = file;
+        enterVideoPreview();
+    } else {
+        shot.onload = enterPhotoPreview;
+        shot.src = URL.createObjectURL(file);
+    }
+    this.value = '';
+});
+
+document.getElementById('retake-btn').addEventListener('click', backToCamera);
+
+/* ----- share ----- */
+function send(url, fd, next) {
+    fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrf }, body: fd })
+    .then(function () { window.location.href = next; });
+}
+
+function photoBlob(cb) {
+    canvas.width = shot.naturalWidth;
+    canvas.height = shot.naturalHeight;
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.filter = currentFilter;
+    ctx.drawImage(shot, 0, 0);
+    canvas.toBlob(cb, 'image/jpeg', 0.92);
+}
+
+document.getElementById('share-btn').addEventListener('click', function () {
+    var btn = this;
+    var caption = document.getElementById('cap-text').value.trim();
+    btn.disabled = true;
+    btn.textContent = 'Sharing...';
+
+    var fd = new FormData();
+
+    if (previewKind === 'video' && recBlob) {
+        var name = recBlob.name || 'upload.webm';
+        if (createMode === 'reel') {
+            fd.append('video', recBlob, name);
+            fd.append('caption', caption);
+            send(URLS.reel, fd, URLS.reels);
+        } else {
+            fd.append('media', recBlob, name);
+            send(URLS.story, fd, URLS.home);
+        }
+        return;
+    }
+
+    photoBlob(function (blob) {
+        if (createMode === 'post') {
+            fd.append('image', blob, 'post.jpg');
+            fd.append('content', caption);
+            send(URLS.home, fd, URLS.home);
+        } else {
+            fd.append('media', blob, 'story.jpg');
+            send(URLS.story, fd, URLS.home);
+        }
+    });
+});
+
+/* ----- start ----- */
+var wanted = new URLSearchParams(window.location.search).get('mode');
+setMode(MODE_INFO[wanted] ? wanted : 'post');
+startCamera();
+window.addEventListener('beforeunload', function () {
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+});
+</script>
+{% endblock %}

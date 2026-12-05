@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Post • Connectly{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <a href="{% url 'profile' post.author.username %}" class="back-link">‹</a>
+    <h2>Post</h2>
+</div>
+
+<article class="post">
+    <header class="post-top">
+        <a href="{% url 'profile' post.author.username %}" class="avatar-ring">
+            {% if post.author.profile.avatar %}
+                <img src="{{ post.author.profile.avatar.url }}" alt="">
+            {% else %}
+                <div class="avatar-letter">{{ post.author.username|first|upper }}</div>
+            {% endif %}
+        </a>
+        <div class="post-meta">
+            <a href="{% url 'profile' post.author.username %}" class="post-user">{{ post.author.username }}</a>
+            <span class="post-ago">{{ post.created_at|timesince }} ago</span>
+        </div>
+    </header>
+
+    {% if post.image %}
+        <img src="{{ post.image.url }}" class="post-media" alt="post image">
+    {% endif %}
+
+    <div class="post-actions">
+        <button type="button" class="like-btn {% if liked %}liked{% endif %}" data-id="{{ post.id }}" aria-label="Like">
+            <svg class="icon icon-heart" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+    </div>
+
+    <div class="post-likes"><span id="likes-count-{{ post.id }}">{{ post.total_likes }}</span> <span id="likes-word-{{ post.id }}">like{{ post.total_likes|pluralize }}</span></div>
+
+    {% if post.image %}
+        {% if post.content %}
+        <div class="post-caption"><a href="{% url 'profile' post.author.username %}" class="caption-user">{{ post.author.username }}</a> {{ post.content }}</div>
+        {% endif %}
+    {% else %}
+        <div class="post-text">{{ post.content }}</div>
+    {% endif %}
+
+    <div class="post-comments">
+        {% for c in comments %}
+        <div class="comment">
+            <a href="{% url 'profile' c.author.username %}" class="caption-user">{{ c.author.username }}</a>
+            <span class="comment-text">{{ c.text }}</span>
+        </div>
+        {% empty %}
+        <p class="sheet-note">No comments yet.</p>
+        {% endfor %}
+    </div>
+</article>
+
+<script>
+var likeBtn = document.querySelector('.like-btn');
+likeBtn.addEventListener('click', function () {
+    var id = likeBtn.dataset.id;
+    fetch('/like/' + id + '/', { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+        likeBtn.classList.toggle('liked', d.liked);
+        document.getElementById('likes-count-' + id).textContent = d.count;
+        document.getElementById('likes-word-' + id).textContent = d.count === 1 ? 'like' : 'likes';
+    });
+});
+</script>
+{% endblock %}

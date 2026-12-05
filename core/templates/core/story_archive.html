@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Story archive • Connectly{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <a href="{% url 'settings' %}" class="back-link">‹</a>
+    <h2>Story archive</h2>
+</div>
+
+{% if items %}
+<div class="archive-grid">
+    {% for s in items %}
+    <div class="archive-item" id="arch-{{ s.id }}">
+        {% if s.is_video %}
+            <video src="{{ s.url }}#t=0.5" preload="metadata" muted playsinline></video>
+        {% else %}
+            <img src="{{ s.url }}" alt="">
+        {% endif %}
+        <span class="arch-date">{{ s.date|date:"d M" }} • {{ s.views }} 👁</span>
+        <button type="button" class="arch-del" data-id="{{ s.id }}" aria-label="Delete">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+        </button>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-feed">
+    <h3>No stories yet</h3>
+    <p>Your old stories are kept here, even after the 24 hours.</p>
+</div>
+{% endif %}
+
+<script>
+document.querySelectorAll('.arch-del').forEach(function (b) {
+    b.addEventListener('click', function () {
+        confirmDelete('Delete this story?', "It will be removed permanently.", function () {
+            deleteRequest('/story/delete/' + b.dataset.id + '/', function () {
+                var row = document.getElementById('arch-' + b.dataset.id);
+                if (row) row.remove();
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

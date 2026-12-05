@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Blocked accounts • Connectly{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <a href="{% url 'settings' %}" class="back-link">‹</a>
+    <h2>Blocked accounts</h2>
+</div>
+
+{% for b in blocks %}
+<div class="person-row" id="blocked-{{ b.blocked.username }}">
+    <a href="{% url 'profile' b.blocked.username %}" class="person-left">
+        <div class="person-avatar">
+            {% if b.blocked.profile.avatar %}
+                <img src="{{ b.blocked.profile.avatar.url }}" alt="">
+            {% else %}
+                <div class="avatar-letter">{{ b.blocked.username|first|upper }}</div>
+            {% endif %}
+        </div>
+        <div class="person-name">{{ b.blocked.username }}</div>
+    </a>
+    <button type="button" class="unblock-btn" data-username="{{ b.blocked.username }}">Unblock</button>
+</div>
+{% empty %}
+<div class="empty-feed" id="empty-blocked">
+    <h3>No blocked accounts</h3>
+    <p>People you block will show up here.</p>
+</div>
+{% endfor %}
+
+<script>
+document.querySelectorAll('.unblock-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var username = btn.dataset.username;
+        if (!confirm('Unblock ' + username + '?')) return;
+        fetch('/block/' + username + '/', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+        })
+        .then(function (res) { return res.json(); })
+        .then(function () {
+            var row = document.getElementById('blocked-' + username);
+            if (row) row.remove();
+        });
+    });
+});
+</script>
+{% endblock %}

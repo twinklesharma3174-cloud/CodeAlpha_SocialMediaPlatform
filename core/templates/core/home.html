@@ -1,0 +1,373 @@
+{% extends 'base.html' %}
+{% block title %}Home • Connectly{% endblock %}
+{% block content %}
+
+<!-- Stories -->
+<div class="stories-row">
+    <div class="story-item">
+        {% if my_story %}
+        <a href="{% url 'view_story' user.username %}" class="story-circle has-story">
+            <span class="story-inner">
+                {% if user.profile.avatar %}
+                    <img src="{{ user.profile.avatar.url }}" alt="">
+                {% else %}
+                    <span class="avatar-letter">{{ user.username|first|upper }}</span>
+                {% endif %}
+            </span>
+        </a>
+        <a href="{% url 'create_story' %}?mode=story" class="story-plus" title="Add to story">+</a>
+        {% else %}
+        <a href="{% url 'create_story' %}?mode=story" class="story-circle">
+            <span class="story-inner">
+                {% if user.profile.avatar %}
+                    <img src="{{ user.profile.avatar.url }}" alt="">
+                {% else %}
+                    <span class="avatar-letter">{{ user.username|first|upper }}</span>
+                {% endif %}
+            </span>
+            <span class="story-plus">+</span>
+        </a>
+        {% endif %}
+        <span class="story-name">Your story</span>
+    </div>
+
+    {% for su in story_users %}
+    <div class="story-item">
+        <a href="{% url 'view_story' su.username %}" class="story-circle has-story">
+            <span class="story-inner">
+                {% if su.profile.avatar %}
+                    <img src="{{ su.profile.avatar.url }}" alt="">
+                {% else %}
+                    <span class="avatar-letter">{{ su.username|first|upper }}</span>
+                {% endif %}
+            </span>
+        </a>
+        <span class="story-name">{{ su.username|truncatechars:10 }}</span>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Feed -->
+{% for post in posts %}
+<article class="post">
+    <header class="post-top">
+        <a href="{% url 'profile' post.author.username %}" class="avatar-ring">
+            {% if post.author.profile.avatar %}
+                <img src="{{ post.author.profile.avatar.url }}" alt="">
+            {% else %}
+                <div class="avatar-letter">{{ post.author.username|first|upper }}</div>
+            {% endif %}
+        </a>
+        <div class="post-meta">
+            <a href="{% url 'profile' post.author.username %}" class="post-user">{{ post.author.username }}</a>
+            <span class="post-ago">{{ post.created_at|timesince }} ago</span>
+        </div>
+
+        {% if post.author != user %}
+            <button type="button"
+                    class="feed-follow {% if post.author.id in following_ids %}following{% endif %}"
+                    data-username="{{ post.author.username }}">
+                {% if post.author.id in following_ids %}Following{% else %}Follow{% endif %}
+            </button>
+        {% else %}
+        <div class="dots-wrap">
+            <button type="button" class="dots-btn" aria-label="More options">•••</button>
+            <div class="dots-menu" style="display:none;">
+                <button type="button" class="trash-btn" data-kind="post" data-url="{% url 'delete_post' post.id %}">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                    Delete
+                </button>
+            </div>
+        </div>
+        {% endif %}
+    </header>
+
+    {% if post.image %}
+        <img src="{{ post.image.url }}" class="post-media" alt="post image">
+    {% endif %}
+
+    <div class="post-actions">
+        <button type="button" class="like-btn {% if post.id in liked_ids %}liked{% endif %}" data-id="{{ post.id }}" aria-label="Like">
+            <svg class="icon icon-heart" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </button>
+        <button type="button" class="like-btn comment-toggle" data-id="{{ post.id }}" aria-label="Comments">
+            <svg class="icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l2-5.2A8.4 8.4 0 1 1 21 11.5z"/></svg>
+        </button>
+        <button type="button" class="share-open" data-id="{{ post.id }}" aria-label="Share">
+            <svg class="icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+        </button>
+        <button type="button" class="save-btn {% if post.id in saved_ids %}saved{% endif %}" data-id="{{ post.id }}" aria-label="Save">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        </button>
+    </div>
+
+    <div class="post-likes"><span id="likes-count-{{ post.id }}">{{ post.total_likes }}</span> <span id="likes-word-{{ post.id }}">like{{ post.total_likes|pluralize }}</span></div>
+
+    {% if post.image %}
+        {% if post.content %}
+        <div class="post-caption"><a href="{% url 'profile' post.author.username %}" class="caption-user">{{ post.author.username }}</a> {{ post.content }}</div>
+        {% endif %}
+    {% else %}
+        <div class="post-text">{{ post.content }}</div>
+    {% endif %}
+
+    <button type="button" class="view-comments comment-toggle" data-id="{{ post.id }}">
+        View all <span id="comments-count-{{ post.id }}">{{ post.comments.count }}</span> comments
+    </button>
+
+    <div class="post-comments" id="comments-{{ post.id }}" style="display:none;">
+        <div class="comment-list" id="comment-list-{{ post.id }}">
+            {% for c in post.comments.all %}
+            <div class="comment {% if c.author == user or post.author == user %}has-actions{% endif %}">
+                <div class="c-body">
+                    <a href="{% url 'profile' c.author.username %}" class="caption-user">{{ c.author.username }}</a>
+                    <span class="comment-text">{{ c.text }}</span>
+                </div>
+                {% if c.author == user or post.author == user %}
+                <div class="dots-wrap small">
+                    <button type="button" class="dots-btn" aria-label="More options">•••</button>
+                    <div class="dots-menu" style="display:none;">
+                        <button type="button" class="trash-btn" data-kind="comment" data-post="{{ post.id }}" data-url="{% url 'delete_comment' c.id %}">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                            Delete
+                        </button>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        <form class="comment-form" data-id="{{ post.id }}">
+            <input type="text" name="text" placeholder="Add a comment..." maxlength="500" autocomplete="off">
+            <button type="submit">Post</button>
+        </form>
+    </div>
+</article>
+{% empty %}
+<div class="empty-feed">
+    <h3>No posts yet ✨</h3>
+    <p>Tap the + at the top to share your first post!</p>
+</div>
+{% endfor %}
+
+<!-- Share sheet -->
+<div class="sheet-back" id="sheet-back" style="display:none;"></div>
+<div class="share-sheet" id="share-sheet" style="display:none;">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">
+        <svg viewBox="0 0 64 44" width="54" height="38">
+            <path d="M8 30 C0 28 0 14 10 14 C12 6 26 4 30 12 C38 8 50 14 46 24 C54 26 54 36 46 36 L14 36 C10 36 8 34 8 30Z" fill="#ede9fe"/>
+            <circle cx="22" cy="26" r="2" fill="#3b2a4d"/><circle cx="34" cy="26" r="2" fill="#3b2a4d"/>
+            <path d="M25 30 Q28 33 31 30" stroke="#3b2a4d" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+            <ellipse cx="18" cy="30" rx="3" ry="2" fill="#fbcfe8"/><ellipse cx="38" cy="30" rx="3" ry="2" fill="#fbcfe8"/>
+            <path d="M54 6 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#f9a8d4"/>
+        </svg>
+        <strong>Send to</strong>
+    </div>
+    <div class="sheet-list" id="sheet-list"></div>
+</div>
+
+<script>
+var csrfToken = '{{ csrf_token }}';
+
+/* ----- Likes ----- */
+document.querySelectorAll('.like-btn:not(.comment-toggle)').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var id = btn.dataset.id;
+        fetch('/like/' + id + '/', { method: 'POST', headers: { 'X-CSRFToken': csrfToken } })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+            btn.classList.toggle('liked', data.liked);
+            document.getElementById('likes-count-' + id).textContent = data.count;
+            document.getElementById('likes-word-' + id).textContent = data.count === 1 ? 'like' : 'likes';
+        });
+    });
+});
+
+/* ----- Save ----- */
+document.querySelectorAll('.save-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        fetch('/save/' + btn.dataset.id + '/', { method: 'POST', headers: { 'X-CSRFToken': csrfToken } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { btn.classList.toggle('saved', d.saved); });
+    });
+});
+
+/* ----- Show / hide comments ----- */
+document.querySelectorAll('.comment-toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var section = document.getElementById('comments-' + btn.dataset.id);
+        section.style.display = (section.style.display === 'none') ? 'block' : 'none';
+    });
+});
+
+/* ----- Add comment ----- */
+document.querySelectorAll('.comment-form').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var id = form.dataset.id;
+        var field = form.querySelector('input[name="text"]');
+        var text = field.value.trim();
+        if (!text) return;
+
+        var body = new FormData();
+        body.append('text', text);
+
+        fetch('/comment/' + id + '/', { method: 'POST', headers: { 'X-CSRFToken': csrfToken }, body: body })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+            if (data.error) return;
+            var row = document.createElement('div');
+            row.className = 'comment';
+
+            var link = document.createElement('a');
+            link.href = data.url;
+            link.className = 'caption-user';
+            link.textContent = data.username;
+
+            var span = document.createElement('span');
+            span.className = 'comment-text';
+            span.textContent = ' ' + data.text;
+
+            row.appendChild(link);
+            row.appendChild(span);
+            document.getElementById('comment-list-' + id).appendChild(row);
+            document.getElementById('comments-count-' + id).textContent = data.count;
+            field.value = '';
+        });
+    });
+});
+
+/* ----- Follow from feed ----- */
+document.querySelectorAll('.feed-follow').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+        var username = btn.dataset.username;
+        fetch('/follow/' + username + '/', { method: 'POST', headers: { 'X-CSRFToken': csrfToken } })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+            if (data.error) return;
+            document.querySelectorAll('.feed-follow[data-username="' + username + '"]').forEach(function (b) {
+                b.classList.toggle('following', data.following);
+                b.textContent = data.following ? 'Following' : 'Follow';
+            });
+        });
+    });
+});
+
+/* ----- ••• menu + delete ----- */
+document.addEventListener('click', function (e) {
+    var dots = e.target.closest('.dots-btn');
+
+    document.querySelectorAll('.dots-menu').forEach(function (m) {
+        if (!dots || m !== dots.nextElementSibling) m.style.display = 'none';
+    });
+
+    if (dots) {
+        var menu = dots.nextElementSibling;
+        menu.style.display = (menu.style.display === 'none') ? 'block' : 'none';
+        return;
+    }
+
+    var t = e.target.closest('.trash-btn');
+    if (!t) return;
+
+    if (t.dataset.kind === 'post') {
+        confirmDelete('Delete this post?', "It will be removed from your profile and can't be brought back.", function () {
+            deleteRequest(t.dataset.url, function () {
+                var card = t.closest('.post');
+                if (card) card.remove();
+            });
+        });
+    }
+
+    if (t.dataset.kind === 'comment') {
+        confirmDelete('Delete this comment?', "This can't be undone.", function () {
+            deleteRequest(t.dataset.url, function (data) {
+                var row = t.closest('.comment');
+                if (row) row.remove();
+                var c = document.getElementById('comments-count-' + t.dataset.post);
+                if (c) c.textContent = data.count;
+            });
+        });
+    }
+});
+
+/* ----- Share sheet ----- */
+var shareSheet = document.getElementById('share-sheet');
+var sheetBack = document.getElementById('sheet-back');
+var sheetList = document.getElementById('sheet-list');
+var sharingPost = null;
+
+function closeSheet() {
+    shareSheet.style.display = 'none';
+    sheetBack.style.display = 'none';
+}
+
+function openSheet(postId) {
+    sharingPost = postId;
+    sheetList.innerHTML = '<p class="sheet-note">Loading...</p>';
+    sheetBack.style.display = 'block';
+    shareSheet.style.display = 'block';
+
+    fetch('/share/targets/')
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+        sheetList.innerHTML = '';
+        if (!d.people.length) {
+            sheetList.innerHTML = '<p class="sheet-note">Follow someone first, then you can send them posts.</p>';
+            return;
+        }
+        d.people.forEach(function (p) {
+            var row = document.createElement('div');
+            row.className = 'share-row';
+
+            var ears = document.createElement('span');
+            ears.className = 'eared sm';
+            var av = document.createElement('span');
+            av.className = 'share-av';
+            if (p.avatar) {
+                var img = document.createElement('img');
+                img.src = p.avatar;
+                av.appendChild(img);
+            } else {
+                av.textContent = p.username.charAt(0).toUpperCase();
+            }
+            ears.appendChild(av);
+
+            var name = document.createElement('span');
+            name.className = 'share-name';
+            name.textContent = p.username;
+
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'share-send';
+            btn.textContent = 'Send';
+            btn.addEventListener('click', function () {
+                btn.disabled = true;
+                btn.textContent = '...';
+                fetch('/share/post/' + sharingPost + '/' + p.username + '/', {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrfToken }
+                })
+                .then(function (r) { return r.json(); })
+                .then(function () {
+                    btn.textContent = 'Sent';
+                    btn.classList.add('sent');
+                });
+            });
+
+            row.appendChild(ears);
+            row.appendChild(name);
+            row.appendChild(btn);
+            sheetList.appendChild(row);
+        });
+    });
+}
+
+document.querySelectorAll('.share-open').forEach(function (b) {
+    b.addEventListener('click', function () { openSheet(b.dataset.id); });
+});
+sheetBack.addEventListener('click', closeSheet);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+</script>
+{% endblock %}

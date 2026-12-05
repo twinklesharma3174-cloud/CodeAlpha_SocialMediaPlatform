@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}Notifications • Connectly{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <a href="{% url 'home' %}" class="back-link">‹</a>
+    <h2>Notifications</h2>
+    {% if pending_requests %}<a href="{% url 'follow_requests' %}" class="req-link">Requests <b class="req-count">{{ pending_requests }}</b></a>{% endif %}
+</div>
+
+{% for n in items %}
+<a href="{% if n.kind == 'request' %}{% url 'follow_requests' %}{% elif n.post %}{% url 'post_detail' n.post.id %}{% else %}{% url 'profile' n.actor.username %}{% endif %}" class="notif {% if n.was_new %}new{% endif %}">
+    <span class="eared sm">
+        <span class="convo-av">
+            {% if n.actor.profile.avatar %}<img src="{{ n.actor.profile.avatar.url }}" alt="">{% else %}{{ n.actor.username|first|upper }}{% endif %}
+        </span>
+    </span>
+    <span class="notif-text">
+        <strong>{{ n.actor.username }}</strong>
+        {% if n.kind == 'like' %}liked your post.
+        {% elif n.kind == 'comment' %}commented on your post.
+        {% elif n.kind == 'follow' %}started following you.
+        {% elif n.kind == 'request' %}requested to follow you.
+        {% elif n.kind == 'accepted' %}accepted your follow request.{% endif %}
+        <span class="notif-time">{{ n.created_at|timesince }} ago</span>
+    </span>
+    {% if n.post and n.post.image %}
+        <img src="{{ n.post.image.url }}" class="notif-thumb" alt="">
+    {% endif %}
+</a>
+{% empty %}
+<div class="empty-feed">
+    <h3>All caught up 🌸</h3>
+    <p>Likes, comments, follows and requests will show up here.</p>
+</div>
+{% endfor %}
+
+{% endblock %}

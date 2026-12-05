@@ -1,0 +1,179 @@
+{% extends 'base.html' %}
+{% block title %}{{ profile_user.username }} • Connectly{% endblock %}
+{% block content %}
+
+<section class="profile-head">
+    <div class="profile-avatar-ring">
+        {% if profile_user.profile.avatar %}
+            <img src="{{ profile_user.profile.avatar.url }}" alt="">
+        {% else %}
+            <div class="avatar-letter">{{ profile_user.username|first|upper }}</div>
+        {% endif %}
+    </div>
+
+    <div class="profile-info">
+        <div class="profile-top-row">
+            <h2 class="profile-username">{{ profile_user.username }}</h2>
+
+            {% if profile_user == user %}
+                <a href="{% url 'edit_profile' %}" class="profile-btn">Edit profile</a>
+            {% else %}
+                <div class="profile-actions">
+                    {% if not is_blocked %}
+                    <button type="button" id="follow-btn" class="follow-btn {% if is_following or requested %}following{% endif %}" data-username="{{ profile_user.username }}">
+                        {% if is_following %}Following{% elif requested %}Requested{% else %}Follow{% endif %}
+                    </button>
+                    <a href="{% url 'chat' profile_user.username %}" class="msg-btn">Message</a>
+                    {% endif %}
+
+                    <div class="more-wrap">
+                        <button type="button" id="more-btn" class="more-btn" aria-label="More options">•••</button>
+                        <div class="more-menu" id="more-menu" style="display:none;">
+                                                        <button type="button" id="mute-btn" class="menu-item" data-username="{{ profile_user.username }}">{% if is_muted %}Unmute{% else %}Mute{% endif %}</button>
+                            <button type="button" id="block-btn" class="menu-item danger" data-username="{{ profile_user.username }}">
+                                {% if is_blocked %}Unblock{% else %}Block{% endif %}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="profile-stats">
+            <div><strong>{{ post_count }}</strong> posts</div>
+            <a href="{% url 'follow_list' profile_user.username 'followers' %}" class="stat-link"><strong id="followers-count">{{ followers_count }}</strong> followers</a>
+            <a href="{% url 'follow_list' profile_user.username 'following' %}" class="stat-link"><strong>{{ following_count }}</strong> following</a>
+        </div>
+
+        {% if profile_user.profile.bio %}
+            <p class="profile-bio">{{ profile_user.profile.bio }}</p>
+        {% endif %}
+    </div>
+</section>
+
+{% if is_blocked %}
+<div class="empty-feed">
+    <h3>You blocked this account 🚫</h3>
+    <p>You can't see their posts. Use the ••• menu to unblock.</p>
+</div>
+
+{% elif locked %}
+<div class="lock-card">
+    <div class="lock-ico">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+    </div>
+    <h3>This account is private</h3>
+    <p>Follow {{ profile_user.username }} to see their posts and reels.</p>
+</div>
+
+{% else %}
+<div class="profile-tabs">
+    <button type="button" class="p-tab active" data-tab="posts">POSTS</button>
+    <button type="button" class="p-tab" data-tab="reels">REELS</button>
+    {% if profile_user == user %}<button type="button" class="p-tab" data-tab="saved">SAVED</button>{% endif %}
+</div>
+
+<div class="p-panel" id="tab-posts">
+    {% if posts %}
+    <div class="profile-grid">
+        {% for post in posts %}
+        <a href="{% url 'post_detail' post.id %}" class="grid-item">
+            {% if post.image %}<img src="{{ post.image.url }}" alt="">{% else %}<div class="grid-text">{{ post.content|truncatechars:90 }}</div>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-feed"><h3>No posts yet ✨</h3><p>When {{ profile_user.username }} shares something, it will show up here.</p></div>
+    {% endif %}
+</div>
+
+<div class="p-panel" id="tab-reels" style="display:none;">
+    {% if user_reels %}
+    <div class="profile-grid">
+        {% for r in user_reels %}
+        <a href="{% url 'reels' %}#r{{ r.id }}" class="grid-item reel-tile">
+            <video src="{{ r.video.url }}#t=0.5" preload="metadata" muted playsinline></video>
+            <span class="rt-play"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-feed"><h3>No reels yet 🎬</h3><p>Reels will show up here.</p></div>
+    {% endif %}
+</div>
+
+{% if profile_user == user %}
+<div class="p-panel" id="tab-saved" style="display:none;">
+    {% if saved %}
+    <div class="profile-grid">
+        {% for post in saved %}
+        <a href="{% url 'post_detail' post.id %}" class="grid-item">
+            {% if post.image %}<img src="{{ post.image.url }}" alt="">{% else %}<div class="grid-text">{{ post.content|truncatechars:90 }}</div>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-feed"><h3>Nothing saved yet 🔖</h3><p>Tap the bookmark on a post to keep it here.</p></div>
+    {% endif %}
+</div>
+{% endif %}
+{% endif %}
+
+<script>
+var csrf = '{{ csrf_token }}';
+
+document.querySelectorAll('.p-tab').forEach(function (t) {
+    t.addEventListener('click', function () {
+        document.querySelectorAll('.p-tab').forEach(function (x) { x.classList.remove('active'); });
+        document.querySelectorAll('.p-panel').forEach(function (p) { p.style.display = 'none'; });
+        t.classList.add('active');
+        document.getElementById('tab-' + t.dataset.tab).style.display = 'block';
+    });
+});
+
+var followBtn = document.getElementById('follow-btn');
+if (followBtn) {
+    followBtn.addEventListener('click', function () {
+        fetch('/follow/' + followBtn.dataset.username + '/', { method: 'POST', headers: { 'X-CSRFToken': csrf } })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+            if (data.error) return;
+            followBtn.classList.toggle('following', data.following || data.requested);
+            followBtn.textContent = data.following ? 'Following' : (data.requested ? 'Requested' : 'Follow');
+            document.getElementById('followers-count').textContent = data.followers;
+            if (!data.following && followBtn.dataset.wasFollowing) window.location.reload();
+        });
+    });
+}
+
+var moreBtn = document.getElementById('more-btn');
+var moreMenu = document.getElementById('more-menu');
+if (moreBtn) {
+    moreBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        moreMenu.style.display = (moreMenu.style.display === 'none') ? 'block' : 'none';
+    });
+    document.addEventListener('click', function () { moreMenu.style.display = 'none'; });
+}
+
+var muteBtn = document.getElementById('mute-btn');
+if (muteBtn) {
+    muteBtn.addEventListener('click', function () {
+        fetch('/mute/' + muteBtn.dataset.username + '/', { method: 'POST', headers: { 'X-CSRFToken': csrf } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { muteBtn.textContent = d.muted ? 'Unmute' : 'Mute'; });
+    });
+}
+var blockBtn = document.getElementById('block-btn');
+if (blockBtn) {
+    blockBtn.addEventListener('click', function () {
+        var isUnblock = blockBtn.textContent.trim() === 'Unblock';
+        var msg = isUnblock ? 'Unblock this account?' : 'Block this account? They will not be able to see your profile.';
+        if (!confirm(msg)) return;
+        fetch('/block/' + blockBtn.dataset.username + '/', { method: 'POST', headers: { 'X-CSRFToken': csrf } })
+        .then(function (res) { return res.json(); })
+        .then(function () { window.location.reload(); });
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}Follow requests • Connectly{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <a href="{% url 'notifications' %}" class="back-link">‹</a>
+    <h2>Follow requests</h2>
+</div>
+
+{% for r in reqs %}
+<div class="person-row req-row" id="req-{{ r.id }}">
+    <a href="{% url 'profile' r.requester.username %}" class="person-left">
+        <span class="eared sm">
+            <span class="convo-av">
+                {% if r.requester.profile.avatar %}<img src="{{ r.requester.profile.avatar.url }}" alt="">{% else %}{{ r.requester.username|first|upper }}{% endif %}
+            </span>
+        </span>
+        <div>
+            <div class="person-name">{{ r.requester.username }}</div>
+            <div class="person-bio">wants to follow you</div>
+        </div>
+    </a>
+    <div class="req-btns">
+        <button type="button" class="req-confirm" data-id="{{ r.id }}" data-act="accept">Confirm</button>
+        <button type="button" class="req-delete" data-id="{{ r.id }}" data-act="decline">Delete</button>
+    </div>
+</div>
+{% empty %}
+<div class="empty-feed">
+    <h3>No requests</h3>
+    <p>When someone asks to follow your private account, it shows up here.</p>
+</div>
+{% endfor %}
+
+<script>
+document.querySelectorAll('.req-btns button').forEach(function (b) {
+    b.addEventListener('click', function () {
+        fetch('/requests/' + b.dataset.id + '/' + b.dataset.act + '/', {
+            method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+        })
+        .then(function (r) { return r.json(); })
+        .then(function () {
+            var row = document.getElementById('req-' + b.dataset.id);
+            if (row) row.remove();
+        });
+    });
+});
+</script>
+{% endblock %}

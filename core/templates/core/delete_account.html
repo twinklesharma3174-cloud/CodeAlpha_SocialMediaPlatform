@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Delete account • Connectly{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <a href="{% url 'settings' %}" class="back-link">‹</a>
+    <h2>Delete account</h2>
+</div>
+
+<div class="card">
+    <p class="danger-note">This will permanently delete your profile, posts, stories, reels, comments and messages. It can't be undone.</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="pw-group">
+            <label for="del-pw">Enter your password to confirm</label>
+            <input type="password" id="del-pw" name="password" required>
+        </div>
+        {% if error %}<p class="form-error">{{ error }}</p>{% endif %}
+        <button type="submit" class="del-account-btn">Delete my account</button>
+    </form>
+</div>
+
+{% endblock %}

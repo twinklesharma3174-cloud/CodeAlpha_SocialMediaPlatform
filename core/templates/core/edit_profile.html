@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Edit profile • Connectly{% endblock %}
+{% block content %}
+<div class="card">
+    <h2 class="settings-name">Edit profile</h2>
+    <div class="settings-divider"></div>
+
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+
+                <div class="edit-avatar-row">
+            <div class="avatar-wrap">
+                {% if user.profile.avatar %}
+                    <img id="avatar-preview" src="{{ user.profile.avatar.url }}" class="settings-avatar" alt="avatar">
+                {% else %}
+                    <div id="avatar-letter" class="settings-avatar avatar-letter">{{ user.username|first|upper }}</div>
+                    <img id="avatar-preview" class="settings-avatar" style="display:none;" alt="avatar">
+                {% endif %}
+
+                <label for="avatar-input" class="pencil-badge" title="Change photo">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 20h9"/>
+                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                    </svg>
+                </label>
+            </div>
+        </div>
+        {{ form.avatar }}
+        {{ form.avatar.errors }}
+
+        <label class="field-label">Bio</label>
+        {{ form.bio }}
+        {{ form.bio.errors }}
+
+        <button type="submit" class="btn">Save changes</button>
+    </form>
+</div>
+
+<script>
+document.getElementById('avatar-input').addEventListener('change', function () {
+    var file = this.files[0];
+    if (!file) return;
+    var preview = document.getElementById('avatar-preview');
+    var letter = document.getElementById('avatar-letter');
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = 'block';
+    if (letter) letter.style.display = 'none';
+});
+</script>
+{% endblock %}
