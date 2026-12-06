@@ -11,6 +11,9 @@ A full stack, Instagram-style social media web app built with **Django**, **HTML
 - Block, unblock and mute people
 - Change password and delete account
 
+- `@mention` suggestions while typing, an Insights page with 7-day charts, suggested people, recent searches
+- Installable as an app (PWA) with a custom icon
+
 **Posts**
 - Photo posts with an optional caption, edit and delete
 - Likes (with a "who liked" list), comments, save posts
