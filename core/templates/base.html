@@ -13,6 +13,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'core/style.css' %}">
     <link rel="stylesheet" href="{% static 'core/theme.css' %}">
+    <link rel="manifest" href="{% url 'manifest' %}">
+    <meta name="theme-color" content="#ffb3c6">
+    <link rel="apple-touch-icon" href="{% static 'core/icons/icon-192.png' %}">
 </head>
 <body>
     {% block body %}

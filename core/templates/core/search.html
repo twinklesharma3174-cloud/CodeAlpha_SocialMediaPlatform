@@ -2,9 +2,9 @@
 {% block title %}Search • Connectly{% endblock %}
 {% block content %}
 
-<form method="get" action="{% url 'search' %}" class="search-box">
+<form method="get" action="{% url 'search' %}" class="search-box" id="search-form">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-    <input type="text" name="q" value="{{ query }}" placeholder="Search people or #tags..." autocomplete="off">
+    <input type="text" name="q" id="search-input" value="{{ query }}" placeholder="Search people or #tags..." autocomplete="off">
     <button type="submit">Search</button>
 </form>
 
@@ -42,6 +42,29 @@
     {% endfor %}
 
 {% else %}
+    <div id="recent-box" style="display:none;">
+        <div class="recent-head"><p class="inbox-label">Recent</p><button type="button" id="recent-clear">Clear all</button></div>
+        <div class="recent-chips" id="recent-chips"></div>
+    </div>
+
+    {% if suggested %}
+    <p class="inbox-label">Suggested for you</p>
+    {% for person in suggested %}
+    <div class="person-row">
+        <a href="{% url 'profile' person.username %}" class="person-left">
+            <div class="person-avatar">
+                {% if person.profile.avatar %}<img src="{{ person.profile.avatar.url }}" alt="">{% else %}<div class="avatar-letter">{{ person.username|first|upper }}</div>{% endif %}
+            </div>
+            <div>
+                <div class="person-name">{{ person.username }}</div>
+                <div class="person-bio">{{ person.fc }} follower{{ person.fc|pluralize }}</div>
+            </div>
+        </a>
+        <button type="button" class="notif-follow suggest-follow" data-username="{{ person.username }}">Follow</button>
+    </div>
+    {% endfor %}
+    {% endif %}
+
     <p class="inbox-label">Explore</p>
     {% if explore %}
     <div class="profile-grid">
@@ -54,4 +77,52 @@
     {% endif %}
 {% endif %}
 
+<script>
+var RKEY = 'recentSearches';
+function getRecent() { try { return JSON.parse(localStorage.getItem(RKEY) || '[]'); } catch (e) { return []; } }
+function setRecent(a) { try { localStorage.setItem(RKEY, JSON.stringify(a.slice(0, 8))); } catch (e) {} }
+function addRecent(q) {
+    q = (q || '').trim();
+    if (!q) return;
+    var a = getRecent().filter(function (x) { return x.toLowerCase() !== q.toLowerCase(); });
+    a.unshift(q);
+    setRecent(a);
+}
+
+document.getElementById('search-form').addEventListener('submit', function () {
+    addRecent(document.getElementById('search-input').value);
+});
+"{% if query %}addRecent("{{ query|escapejs }}");{% endif %}"
+
+var recentBox = document.getElementById('recent-box');
+if (recentBox) {
+    var chips = document.getElementById('recent-chips');
+    function drawRecent() {
+        var a = getRecent();
+        chips.innerHTML = '';
+        recentBox.style.display = a.length ? 'block' : 'none';
+        a.forEach(function (q) {
+            var c = document.createElement('a');
+            c.className = 'recent-chip';
+            c.href = '/search/?q=' + encodeURIComponent(q);
+            c.textContent = q;
+            chips.appendChild(c);
+        });
+    }
+    document.getElementById('recent-clear').addEventListener('click', function () { setRecent([]); drawRecent(); });
+    drawRecent();
+}
+
+document.querySelectorAll('.suggest-follow').forEach(function (b) {
+    b.addEventListener('click', function () {
+        fetch('/follow/' + b.dataset.username + '/', { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+            if (d.error) return;
+            b.classList.toggle('following', d.following || d.requested);
+            b.textContent = d.following ? 'Following' : (d.requested ? 'Requested' : 'Follow');
+        });
+    });
+});
+</script>
 {% endblock %}

@@ -45,7 +45,10 @@
                 <span class="sc-spacer"></span>
             </div>
             <p class="sc-hint" id="sc-hint"></p>
-
+            <button type="button" class="sc-cf" id="cf-btn" style="display:none;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.5 5.7 21l1.5-7L2 9.3l7-.8z"/></svg>
+                Close friends
+            </button>
             <div class="sc-controls" id="preview-controls" style="display:none;">
                 <button type="button" class="sc-pill" id="retake-btn">Retake</button>
                 <button type="button" class="sc-share" id="share-btn">Share</button>
@@ -80,6 +83,7 @@ var gallery = document.getElementById('gallery-input');
 var createMode = 'post';      // post | reel | story
 var previewKind = 'photo';    // photo | video
 var currentFilter = 'none';
+var cfOn = false;
 var facing = 'user';
 var stream = null;
 
@@ -171,6 +175,7 @@ document.getElementById('flip-btn').addEventListener('click', function () {
 
 /* ----- screens ----- */
 function showPreviewControls() {
+    document.getElementById('cf-btn').style.display = (createMode === 'story') ? 'flex' : 'none';
     video.style.display = 'none';
     document.getElementById('camera-controls').style.display = 'none';
     document.getElementById('sc-hint').style.display = 'none';
@@ -199,6 +204,9 @@ function enterVideoPreview() {
 }
 
 function backToCamera() {
+    document.getElementById('cf-btn').style.display = 'none';
+    cfOn = false;
+    document.getElementById('cf-btn').classList.remove('on');
     recBlob = null;
     shot.style.display = 'none';
     recPreview.pause();
@@ -337,6 +345,7 @@ document.getElementById('retake-btn').addEventListener('click', backToCamera);
 
 /* ----- share ----- */
 function send(url, fd, next) {
+    if (url === URLS.story) fd.append('close_only', cfOn ? '1' : '0');
     fetch(url, { method: 'POST', headers: { 'X-CSRFToken': csrf }, body: fd })
     .then(function () { window.location.href = next; });
 }
@@ -387,6 +396,10 @@ document.getElementById('share-btn').addEventListener('click', function () {
 /* ----- start ----- */
 var wanted = new URLSearchParams(window.location.search).get('mode');
 setMode(MODE_INFO[wanted] ? wanted : 'post');
+document.getElementById('cf-btn').addEventListener('click', function () {
+    cfOn = !cfOn;
+    this.classList.toggle('on', cfOn);
+});
 startCamera();
 window.addEventListener('beforeunload', function () {
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });

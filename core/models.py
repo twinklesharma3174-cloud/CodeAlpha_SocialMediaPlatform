@@ -9,6 +9,9 @@ class Profile(models.Model):
     bio = models.TextField(max_length=300, blank=True)
     avatar = models.FileField(upload_to='avatars/', blank=True, null=True)
     is_private = models.BooleanField(default=False)
+    full_name = models.CharField(max_length=60, blank=True)
+    website = models.URLField(max_length=200, blank=True)
+    last_seen = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -20,6 +23,7 @@ class Post(models.Model):
     content = models.TextField(max_length=1000, blank=True)
     image = models.FileField(upload_to='posts/', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    is_pinned = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['-created_at']
@@ -87,6 +91,7 @@ class Story(models.Model):
     author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='stories')
     media = models.FileField(upload_to='stories/')
     created_at = models.DateTimeField(auto_now_add=True)
+    close_only = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['created_at']
@@ -130,6 +135,7 @@ class Message(models.Model):
     reply_to = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='replies')
     hearted = models.BooleanField(default=False)
     shared_post = models.ForeignKey(Post, null=True, blank=True, on_delete=models.SET_NULL, related_name='shares')
+    audio = models.FileField(upload_to='voice/', null=True, blank=True)
     shared_reel = models.ForeignKey('Reel', null=True, blank=True, on_delete=models.SET_NULL, related_name='shares')
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -140,12 +146,12 @@ class Message(models.Model):
     def __str__(self):
         return f"{self.sender.username} to {self.recipient.username}"
 class Notification(models.Model):
-    KINDS = (('like', 'like'), ('comment', 'comment'), ('follow', 'follow'),('request', 'request'), ('accepted', 'accepted'))
-
+    KINDS = (('like', 'like'), ('comment', 'comment'), ('follow', 'follow'),('request', 'request'), ('accepted', 'accepted'),('reel_like', 'reel_like'), ('reel_comment', 'reel_comment'))
     recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
     actor = models.ForeignKey(User, on_delete=models.CASCADE, related_name='caused_notifications')
-    kind = models.CharField(max_length=10, choices=KINDS)
+    kind = models.CharField(max_length=20, choices=KINDS)
     post = models.ForeignKey(Post, null=True, blank=True, on_delete=models.CASCADE, related_name='notifications')
+    reel = models.ForeignKey('Reel', null=True, blank=True, on_delete=models.CASCADE, related_name='notifications')
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -200,3 +206,17 @@ class Mute(models.Model):
 
     class Meta:
         unique_together = ('user', 'muted')
+class Highlight(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='highlights')
+    title = models.CharField(max_length=30)
+    stories = models.ManyToManyField('Story', related_name='highlights', blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+class CloseFriend(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='close_friends')
+    friend = models.ForeignKey(User, on_delete=models.CASCADE, related_name='close_friend_of')
+
+    class Meta:
+        unique_together = ('user', 'friend')

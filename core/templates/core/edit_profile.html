@@ -28,9 +28,17 @@
         {{ form.avatar }}
         {{ form.avatar.errors }}
 
+                <label class="field-label">Name</label>
+        {{ form.full_name }}
+        {{ form.full_name.errors }}
+
         <label class="field-label">Bio</label>
         {{ form.bio }}
         {{ form.bio.errors }}
+
+        <label class="field-label">Website</label>
+        {{ form.website }}
+        {{ form.website.errors }}
 
         <button type="submit" class="btn">Save changes</button>
     </form>

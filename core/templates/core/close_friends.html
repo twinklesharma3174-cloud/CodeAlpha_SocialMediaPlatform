@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Close friends • Connectly{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <a href="{% url 'settings' %}" class="back-link">‹</a>
+    <h2>Close friends</h2>
+</div>
+
+<p class="arch-hint">Only the people you add here can see stories you share with Close friends.</p>
+
+{% for p in people %}
+<div class="person-row">
+    <a href="{% url 'profile' p.username %}" class="person-left">
+        <div class="person-avatar">
+            {% if p.profile.avatar %}<img src="{{ p.profile.avatar.url }}" alt="">{% else %}<div class="avatar-letter">{{ p.username|first|upper }}</div>{% endif %}
+        </div>
+        <div class="person-name">{{ p.username }}</div>
+    </a>
+    <button type="button" class="cf-toggle {% if p.id in mine %}on{% endif %}" data-username="{{ p.username }}">
+        {% if p.id in mine %}Added{% else %}Add{% endif %}
+    </button>
+</div>
+{% empty %}
+<div class="empty-feed"><h3>No one yet</h3><p>Follow people first, then you can add them here.</p></div>
+{% endfor %}
+
+<script>
+document.querySelectorAll('.cf-toggle').forEach(function (b) {
+    b.addEventListener('click', function () {
+        fetch('/close-friends/toggle/' + b.dataset.username + '/', {
+            method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+        })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+            b.classList.toggle('on', d.added);
+            b.textContent = d.added ? 'Added' : 'Add';
+        });
+    });
+});
+</script>
+{% endblock %}

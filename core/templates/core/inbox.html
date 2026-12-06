@@ -41,7 +41,23 @@
     {% endfor %}
 </div>
 {% endif %}
-
+{% if requests %}
+<p class="inbox-label">Message requests ({{ requests|length }})</p>
+{% for c in requests %}
+<a href="{% url 'chat' c.user.username %}" class="convo {% if c.unread %}unread{% endif %}">
+    <span class="eared sm">
+        <span class="convo-av">
+            {% if c.user.profile.avatar %}<img src="{{ c.user.profile.avatar.url }}" alt="">{% else %}{{ c.user.username|first|upper }}{% endif %}
+        </span>
+    </span>
+    <span class="convo-mid">
+        <span class="convo-name">{{ c.user.username }}</span>
+        <span class="convo-last">{% if c.last.shared_post_id %}Shared a post{% elif c.last.shared_reel_id %}Shared a reel{% elif c.last.audio %}Voice message{% else %}{{ c.last.text|truncatechars:38 }}{% endif %}</span>
+    </span>
+    {% if c.unread %}<span class="convo-badge">{{ c.unread }}</span>{% endif %}
+</a>
+{% endfor %}
+{% endif %}
 <p class="inbox-label">Chats</p>
 {% for c in convos %}
 <a href="{% url 'chat' c.user.username %}" class="convo {% if c.unread %}unread{% endif %}">
@@ -52,7 +68,7 @@
     </span>
     <span class="convo-mid">
         <span class="convo-name">{{ c.user.username }}</span>
-        <span class="convo-last">{% if c.mine %}You: {% endif %}{% if c.last.shared_post_id %}Shared a post{% else %}{{ c.last.text|truncatechars:38 }}{% endif %}</span>
+                <span class="convo-last">{% if c.mine %}You: {% endif %}{% if c.last.shared_post_id %}Shared a post{% elif c.last.shared_reel_id %}Shared a reel{% elif c.last.audio %}Voice message{% else %}{{ c.last.text|truncatechars:38 }}{% endif %}</span>
     </span>
     {% if c.unread %}<span class="convo-badge">{{ c.unread }}</span>{% endif %}
 </a>

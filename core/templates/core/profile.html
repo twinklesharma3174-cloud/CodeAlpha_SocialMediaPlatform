@@ -29,7 +29,7 @@
                     <div class="more-wrap">
                         <button type="button" id="more-btn" class="more-btn" aria-label="More options">•••</button>
                         <div class="more-menu" id="more-menu" style="display:none;">
-                                                        <button type="button" id="mute-btn" class="menu-item" data-username="{{ profile_user.username }}">{% if is_muted %}Unmute{% else %}Mute{% endif %}</button>
+                            <button type="button" id="mute-btn" class="menu-item" data-username="{{ profile_user.username }}">{% if is_muted %}Unmute{% else %}Mute{% endif %}</button>
                             <button type="button" id="block-btn" class="menu-item danger" data-username="{{ profile_user.username }}">
                                 {% if is_blocked %}Unblock{% else %}Block{% endif %}
                             </button>
@@ -45,11 +45,35 @@
             <a href="{% url 'follow_list' profile_user.username 'following' %}" class="stat-link"><strong>{{ following_count }}</strong> following</a>
         </div>
 
-        {% if profile_user.profile.bio %}
-            <p class="profile-bio">{{ profile_user.profile.bio }}</p>
-        {% endif %}
+        {% if profile_user.profile.full_name %}<p class="profile-fullname">{{ profile_user.profile.full_name }}</p>{% endif %}
+        {% if profile_user.profile.bio %}<p class="profile-bio">{{ profile_user.profile.bio }}</p>{% endif %}
+        {% if profile_user.profile.website %}<a href="{{ profile_user.profile.website }}" class="profile-site" target="_blank" rel="noopener">{{ profile_user.profile.website }}</a>{% endif %}
     </div>
 </section>
+
+{% if highlights %}
+<div class="hl-row">
+    {% for h in highlights %}
+    <div class="hl-item" id="hl-{{ h.id }}">
+        <a href="{% url 'view_highlight' h.id %}" class="hl-circle">
+            {% if h.is_video %}<video src="{{ h.cover }}#t=0.5" preload="metadata" muted playsinline></video>{% else %}<img src="{{ h.cover }}" alt="">{% endif %}
+        </a>
+        <span class="hl-title">{{ h.title|truncatechars:10 }}</span>
+               {% if profile_user == user %}
+        <div class="hl-more">
+            <button type="button" class="hl-dots" aria-label="Highlight options">•••</button>
+            <div class="hl-menu" style="display:none;">
+                <button type="button" class="hl-del" data-id="{{ h.id }}">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                    Delete
+                </button>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
 
 {% if is_blocked %}
 <div class="empty-feed">
@@ -70,15 +94,44 @@
 <div class="profile-tabs">
     <button type="button" class="p-tab active" data-tab="posts">POSTS</button>
     <button type="button" class="p-tab" data-tab="reels">REELS</button>
-    {% if profile_user == user %}<button type="button" class="p-tab" data-tab="saved">SAVED</button>{% endif %}
+    <button type="button" class="p-tab" data-tab="reposts">REPOSTS</button>
+    <button type="button" class="p-tab" data-tab="tagged">TAGGED</button>
+</div>
+<div class="p-panel" id="tab-reposts" style="display:none;">
+    {% if reposts %}
+    <div class="profile-grid">
+        {% for r in reposts %}
+        <a href="{% url 'reels' %}#r{{ r.id }}" class="grid-item reel-tile">
+            <video src="{{ r.video.url }}#t=0.5" preload="metadata" muted playsinline></video>
+            <span class="rt-play"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg></span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-feed"><h3>No reposts yet</h3><p>Reels that {{ profile_user.username }} reposts will show up here.</p></div>
+    {% endif %}
 </div>
 
+<div class="p-panel" id="tab-tagged" style="display:none;">
+    {% if tagged %}
+    <div class="profile-grid">
+        {% for p in tagged %}
+        <a href="{% url 'post_detail' p.id %}" class="grid-item">
+            {% if p.image %}<img src="{{ p.image.url }}" alt="">{% else %}<div class="grid-text">{{ p.content|truncatechars:90 }}</div>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-feed"><h3>No tagged posts</h3><p>Posts that mention @{{ profile_user.username }} will show up here.</p></div>
+    {% endif %}
+</div>
 <div class="p-panel" id="tab-posts">
     {% if posts %}
     <div class="profile-grid">
         {% for post in posts %}
         <a href="{% url 'post_detail' post.id %}" class="grid-item">
             {% if post.image %}<img src="{{ post.image.url }}" alt="">{% else %}<div class="grid-text">{{ post.content|truncatechars:90 }}</div>{% endif %}
+            {% if post.is_pinned %}<span class="pin-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M16 3l5 5-3 1-3 5 1 3-2 2-4-4-5 5-1-1 5-5-4-4 2-2 3 1 5-3z"/></svg></span>{% endif %}
         </a>
         {% endfor %}
     </div>
@@ -131,6 +184,29 @@ document.querySelectorAll('.p-tab').forEach(function (t) {
     });
 });
 
+document.querySelectorAll('.hl-dots').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var menu = b.nextElementSibling;
+        var wasOpen = menu.style.display === 'block';
+        document.querySelectorAll('.hl-menu').forEach(function (m) { m.style.display = 'none'; });
+        menu.style.display = wasOpen ? 'none' : 'block';
+    });
+});
+document.addEventListener('click', function () {
+    document.querySelectorAll('.hl-menu').forEach(function (m) { m.style.display = 'none'; });
+});
+document.querySelectorAll('.hl-del').forEach(function (b) {
+    b.addEventListener('click', function () {
+        confirmDelete('Delete this highlight?', "The stories stay in your archive.", function () {
+            deleteRequest('/highlights/delete/' + b.dataset.id + '/', function () {
+                var row = document.getElementById('hl-' + b.dataset.id);
+                if (row) row.remove();
+            });
+        });
+    });
+});
+
 var followBtn = document.getElementById('follow-btn');
 if (followBtn) {
     followBtn.addEventListener('click', function () {
@@ -141,7 +217,6 @@ if (followBtn) {
             followBtn.classList.toggle('following', data.following || data.requested);
             followBtn.textContent = data.following ? 'Following' : (data.requested ? 'Requested' : 'Follow');
             document.getElementById('followers-count').textContent = data.followers;
-            if (!data.following && followBtn.dataset.wasFollowing) window.location.reload();
         });
     });
 }
@@ -164,6 +239,7 @@ if (muteBtn) {
         .then(function (d) { muteBtn.textContent = d.muted ? 'Unmute' : 'Mute'; });
     });
 }
+
 var blockBtn = document.getElementById('block-btn');
 if (blockBtn) {
     blockBtn.addEventListener('click', function () {

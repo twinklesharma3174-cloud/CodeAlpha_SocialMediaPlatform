@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}Insights • Connectly{% endblock %}
+{% block content %}
+
+<div class="page-head">
+    <a href="{% url 'settings' %}" class="back-link">‹</a>
+    <h2>Insights</h2>
+</div>
+
+<div class="stat-grid">
+    {% for label, value in stats %}
+    <div class="stat-box"><b>{{ value }}</b><span>{{ label }}</span></div>
+    {% endfor %}
+</div>
+
+<div class="card chart-card">
+    <h3>New followers (last 7 days)</h3>
+    <div class="bars">
+        {% for b in follow_bars %}
+        <div class="bar-col">
+            <span class="bar-val">{{ b.value }}</span>
+            <div class="bar-track"><div class="bar" style="height: {{ b.pct }}%"></div></div>
+            <span class="bar-lbl">{{ b.label }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card chart-card">
+    <h3>Likes on your posts (last 7 days)</h3>
+    <div class="bars">
+        {% for b in like_bars %}
+        <div class="bar-col">
+            <span class="bar-val">{{ b.value }}</span>
+            <div class="bar-track"><div class="bar alt" style="height: {{ b.pct }}%"></div></div>
+            <span class="bar-lbl">{{ b.label }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% if top %}
+<div class="card chart-card">
+    <h3>Your top post</h3>
+    <a href="{% url 'post_detail' top.id %}" class="top-post">
+        {% if top.image %}<img src="{{ top.image.url }}" alt="">{% else %}<div class="grid-text">{{ top.content|truncatechars:90 }}</div>{% endif %}
+        <span class="top-likes">{{ top_likes }} like{{ top_likes|pluralize }}</span>
+    </a>
+</div>
+{% endif %}
+
+{% endblock %}

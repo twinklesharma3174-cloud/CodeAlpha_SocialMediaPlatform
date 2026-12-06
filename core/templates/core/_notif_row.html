@@ -1,0 +1,22 @@
+<div class="notif {% if n.was_new %}new{% endif %}">
+    <a href="{% if n.kind == 'request' %}{% url 'follow_requests' %}{% elif n.kind == 'follow' or n.kind == 'accepted' %}{% url 'profile' n.actor.username %}{% elif n.reel %}{% url 'reels' %}#r{{ n.reel.id }}{% elif n.post %}{% url 'post_detail' n.post.id %}{% else %}{% url 'profile' n.actor.username %}{% endif %}" class="notif-main">
+        <span class="eared sm">
+            <span class="convo-av">
+                {% if n.actor.profile.avatar %}<img src="{{ n.actor.profile.avatar.url }}" alt="">{% else %}{{ n.actor.username|first|upper }}{% endif %}
+            </span>
+        </span>
+        <span class="notif-text">
+            <strong>{{ n.actor.username }}</strong>
+            {% if n.kind == 'like' %}liked your post.{% elif n.kind == 'comment' %}commented on your post.{% elif n.kind == 'reel_like' %}liked your reel.{% elif n.kind == 'reel_comment' %}commented on your reel.{% elif n.kind == 'follow' %}started following you.{% elif n.kind == 'request' %}requested to follow you.{% elif n.kind == 'accepted' %}accepted your follow request.{% endif %}
+            <span class="notif-time">{{ n.short }}</span>
+        </span>
+    </a>
+
+    {% if n.reel %}
+        <a href="{% url 'reels' %}#r{{ n.reel.id }}" class="notif-thumbwrap"><video src="{{ n.reel.video.url }}#t=0.5" class="notif-thumb" preload="metadata" muted playsinline></video></a>
+    {% elif n.post and n.post.image %}
+        <a href="{% url 'post_detail' n.post.id %}" class="notif-thumbwrap"><img src="{{ n.post.image.url }}" class="notif-thumb" alt=""></a>
+    {% elif n.kind == 'follow' %}
+        <button type="button" class="notif-follow {% if n.actor_id in following_ids %}following{% endif %}" data-username="{{ n.actor.username }}">{% if n.actor_id in following_ids %}Following{% else %}Follow back{% endif %}</button>
+    {% endif %}
+</div>

@@ -197,7 +197,28 @@
             eb.type = 'button';
             eb.innerHTML = PENCIL + 'Edit';
             eb.addEventListener('click', function () { openEdit(post, id); });
-            menu.insertBefore(eb, menu.firstChild);
+                        menu.insertBefore(eb, menu.firstChild);
+
+            var PIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l5 5-3 1-3 5 1 3-2 2-4-4-5 5-1-1 5-5-4-4 2-2 3 1 5-3z"/></svg>';
+            var pinLabel = function () { return post.dataset.pinned === '1' ? 'Unpin from profile' : 'Pin to profile'; };
+            var pb = el('button', 'edit-item');
+            pb.type = 'button';
+            pb.innerHTML = PIN + '<span>' + pinLabel() + '</span>';
+            pb.addEventListener('click', function () {
+                fetch('/post/pin/' + id + '/', { method: 'POST', headers: { 'X-CSRFToken': CSRF } })
+                .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+                .then(function (res) {
+                    menu.style.display = 'none';
+                    if (!res.ok) {
+                        var b = openSheet('Pin limit');
+                        b.appendChild(el('p', 'xs-note', 'You can pin up to 3 posts on your profile.'));
+                        return;
+                    }
+                    post.dataset.pinned = res.d.pinned ? '1' : '0';
+                    pb.querySelector('span').textContent = pinLabel();
+                });
+            });
+            menu.insertBefore(pb, eb.nextSibling);
         }
 
         var likeBtn = post.querySelector('.like-btn:not(.comment-toggle)');
@@ -237,4 +258,72 @@
         var target = document.querySelector('.reel-item[data-id="' + hm[1] + '"]');
         if (target) setTimeout(function () { target.scrollIntoView(); }, 200);
     }
+    /* ---------- install as app: service worker ---------- */
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(function () {});
+    }
+
+    /* ---------- @mention dropdown ---------- */
+    var mBox = el('div', 'mention-box');
+    mBox.style.display = 'none';
+    document.body.appendChild(mBox);
+    var mField = null, mStart = -1, mTimer = null;
+
+    function hideMention() { mBox.style.display = 'none'; mField = null; }
+
+    function pickMention(name) {
+        if (!mField) return;
+        var f = mField;
+        var caret = f.selectionStart;
+        f.value = f.value.slice(0, mStart) + '@' + name + ' ' + f.value.slice(caret);
+        var pos = mStart + name.length + 2;
+        hideMention();
+        f.focus();
+        f.setSelectionRange(pos, pos);
+    }
+
+    function showMention(field, users) {
+        mBox.innerHTML = '';
+        if (!users.length) { hideMention(); return; }
+        users.forEach(function (u) {
+            var row = el('div', 'mention-item');
+            var av = el('span', 'mention-av');
+            if (u.avatar) {
+                var im = document.createElement('img');
+                im.src = u.avatar;
+                av.appendChild(im);
+            } else {
+                av.textContent = u.username.charAt(0).toUpperCase();
+            }
+            row.appendChild(av);
+            row.appendChild(el('span', '', u.username));
+            row.addEventListener('mousedown', function (e) { e.preventDefault(); pickMention(u.username); });
+            mBox.appendChild(row);
+        });
+        var r = field.getBoundingClientRect();
+        mBox.style.display = 'block';
+        mBox.style.left = Math.max(8, r.left) + 'px';
+        mBox.style.width = Math.min(r.width, window.innerWidth - 16) + 'px';
+        var h = mBox.offsetHeight;
+        mBox.style.top = ((r.top > h + 20) ? r.top - h - 6 : r.bottom + 6) + 'px';
+    }
+
+    document.addEventListener('input', function (e) {
+        var f = e.target;
+        var isText = f.tagName === 'TEXTAREA' || (f.tagName === 'INPUT' && f.type === 'text');
+        if (!isText || f.name === 'q') return;
+        var before = f.value.slice(0, f.selectionStart);
+        var m = /(^|\s)@([A-Za-z0-9_]*)$/.exec(before);
+        if (!m) { hideMention(); return; }
+        mField = f;
+        mStart = f.selectionStart - m[2].length - 1;
+        clearTimeout(mTimer);
+        mTimer = setTimeout(function () {
+            fetch('/mention/search/?q=' + encodeURIComponent(m[2]))
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (mField === f) showMention(f, d.users); });
+        }, 150);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideMention(); });
+    document.addEventListener('click', function (e) { if (!mBox.contains(e.target)) hideMention(); });
 })();

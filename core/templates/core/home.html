@@ -49,7 +49,7 @@
 
 <!-- Feed -->
 {% for post in posts %}
-<article class="post">
+<article class="post" data-pinned="{{ post.is_pinned|yesno:'1,0' }}">
     <header class="post-top">
         <a href="{% url 'profile' post.author.username %}" class="avatar-ring">
             {% if post.author.profile.avatar %}
@@ -164,6 +164,10 @@
         </svg>
         <strong>Send to</strong>
     </div>
+    <button type="button" class="copy-link" id="copy-link">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+        Copy link
+    </button>
     <div class="sheet-list" id="sheet-list"></div>
 </div>
 
@@ -369,5 +373,27 @@ document.querySelectorAll('.share-open').forEach(function (b) {
 });
 sheetBack.addEventListener('click', closeSheet);
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
+</script>
+<script>
+var copyBtn = document.getElementById('copy-link');
+var copyHtml = copyBtn.innerHTML;
+copyBtn.addEventListener('click', function () {
+    var url = window.location.origin + '/post/' + sharingPost + '/';
+    function ok() {
+        copyBtn.textContent = 'Link copied';
+        setTimeout(function () { copyBtn.innerHTML = copyHtml; }, 1500);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(url).then(ok);
+    } else {
+        var t = document.createElement('textarea');
+        t.value = url;
+        document.body.appendChild(t);
+        t.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        t.remove();
+        ok();
+    }
+});
 </script>
 {% endblock %}

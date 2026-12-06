@@ -8,15 +8,17 @@
 </div>
 
 {% if items %}
+<p class="arch-hint">Tap stories to select them, then make a highlight.</p>
 <div class="archive-grid">
     {% for s in items %}
-    <div class="archive-item" id="arch-{{ s.id }}">
+    <div class="archive-item" id="arch-{{ s.id }}" data-id="{{ s.id }}">
         {% if s.is_video %}
             <video src="{{ s.url }}#t=0.5" preload="metadata" muted playsinline></video>
         {% else %}
             <img src="{{ s.url }}" alt="">
         {% endif %}
         <span class="arch-date">{{ s.date|date:"d M" }} • {{ s.views }} 👁</span>
+        <span class="arch-tick">✓</span>
         <button type="button" class="arch-del" data-id="{{ s.id }}" aria-label="Delete">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
         </button>
@@ -30,15 +32,68 @@
 </div>
 {% endif %}
 
+<div class="hl-bar" id="hl-bar" style="display:none;">
+    <button type="button" id="hl-make">New highlight (<span id="hl-n">0</span>)</button>
+</div>
+
+<div class="modal-back" id="hl-modal" style="display:none;">
+    <div class="modal-card">
+        <h3>New highlight</h3>
+        <input type="text" id="hl-title" placeholder="Highlight name" maxlength="30">
+        <div class="modal-btns">
+            <button type="button" id="hl-cancel" class="unblock-btn">Cancel</button>
+            <button type="button" id="hl-save" class="post-btn">Add</button>
+        </div>
+    </div>
+</div>
+
 <script>
+var csrfTok = '{{ csrf_token }}';
+var selected = [];
+
+function refreshBar() {
+    document.getElementById('hl-n').textContent = selected.length;
+    document.getElementById('hl-bar').style.display = selected.length ? 'flex' : 'none';
+}
+
+document.querySelectorAll('.archive-item').forEach(function (it) {
+    it.addEventListener('click', function (e) {
+        if (e.target.closest('.arch-del')) return;
+        var id = it.dataset.id;
+        var i = selected.indexOf(id);
+        if (i === -1) { selected.push(id); it.classList.add('sel'); }
+        else { selected.splice(i, 1); it.classList.remove('sel'); }
+        refreshBar();
+    });
+});
+
 document.querySelectorAll('.arch-del').forEach(function (b) {
     b.addEventListener('click', function () {
         confirmDelete('Delete this story?', "It will be removed permanently.", function () {
             deleteRequest('/story/delete/' + b.dataset.id + '/', function () {
                 var row = document.getElementById('arch-' + b.dataset.id);
                 if (row) row.remove();
+                var i = selected.indexOf(b.dataset.id);
+                if (i !== -1) selected.splice(i, 1);
+                refreshBar();
             });
         });
+    });
+});
+
+var modal = document.getElementById('hl-modal');
+document.getElementById('hl-make').addEventListener('click', function () { modal.style.display = 'flex'; document.getElementById('hl-title').focus(); });
+document.getElementById('hl-cancel').addEventListener('click', function () { modal.style.display = 'none'; });
+modal.addEventListener('click', function (e) { if (e.target === modal) modal.style.display = 'none'; });
+
+document.getElementById('hl-save').addEventListener('click', function () {
+    var fd = new FormData();
+    fd.append('title', document.getElementById('hl-title').value);
+    selected.forEach(function (id) { fd.append('ids', id); });
+    fetch('/highlights/create/', { method: 'POST', headers: { 'X-CSRFToken': csrfTok }, body: fd })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+        if (d.id) window.location.href = "{% url 'profile' user.username %}";
     });
 });
 </script>

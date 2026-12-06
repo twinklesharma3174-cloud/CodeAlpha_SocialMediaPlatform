@@ -30,10 +30,12 @@ class StyledSignUpForm(SignUpForm):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = Profile
-        fields = ('avatar', 'bio')
+        fields = ('avatar', 'full_name', 'bio', 'website')
         widgets = {
             'avatar': forms.FileInput(attrs={'accept': 'image/*', 'id': 'avatar-input'}),
+            'full_name': forms.TextInput(attrs={'placeholder': 'Your name'}),
             'bio': forms.Textarea(attrs={'rows': 3, 'placeholder': 'Write something about yourself...'}),
+            'website': forms.URLInput(attrs={'placeholder': 'https://'}),
         }
 class PostForm(forms.ModelForm):
     class Meta:

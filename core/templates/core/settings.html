@@ -19,6 +19,8 @@
     <h3 class="settings-title">Your account</h3>
     <a href="{% url 'edit_profile' %}" class="settings-row"><span>Edit profile</span><span class="row-arrow">›</span></a>
     <a href="{% url 'saved_posts' %}" class="settings-row"><span>Saved posts</span><span class="row-arrow">›</span></a>
+        <a href="{% url 'insights' %}" class="settings-row"><span>Insights</span><span class="row-arrow">›</span></a>
+    <button type="button" class="settings-row install-row" id="install-btn" style="display:none;"><span>Install Connectly app</span><span class="row-arrow">›</span></button>
     <a href="{% url 'story_archive' %}" class="settings-row"><span>Story archive</span><span class="row-arrow">›</span></a>
     <a href="{% url 'change_password' %}" class="settings-row"><span>Change password</span><span class="row-arrow">›</span></a>
 
@@ -31,6 +33,7 @@
         <span>Follow requests {% if pending_requests %}<b class="req-count">{{ pending_requests }}</b>{% endif %}</span>
         <span class="row-arrow">›</span>
     </a>
+    <a href="{% url 'close_friends' %}" class="settings-row"><span>Close friends</span><span class="row-arrow">›</span></a>
     <a href="{% url 'blocked_accounts' %}" class="settings-row"><span>Blocked accounts</span><span class="row-arrow">›</span></a>
 
     <h3 class="settings-title" style="margin-top:22px;">Appearance</h3>
@@ -70,6 +73,20 @@ document.getElementById('private-toggle').addEventListener('change', function ()
     fetch('/settings/private/', { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token }}' } })
     .then(function (r) { return r.json(); })
     .then(function (d) { box.checked = d.private; });
+});
+</script>
+<script>
+var deferredPrompt = null;
+var installBtn = document.getElementById('install-btn');
+window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn.style.display = 'flex';
+});
+installBtn.addEventListener('click', function () {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function () { deferredPrompt = null; installBtn.style.display = 'none'; });
 });
 </script>
 {% endblock %}
