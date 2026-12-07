@@ -610,23 +610,51 @@ def saved_posts(request):
 
 @login_required
 def follow_list(request, username, kind):
-    if kind not in ('followers', 'following'):
+    if kind not in ('followers', 'following', 'mutual'):
         raise Http404
+    me = request.user
     profile_user = get_object_or_404(User, username=username)
-    hidden = hidden_user_ids(request.user)
+    hidden = hidden_user_ids(me)
     if profile_user.id in hidden:
         raise Http404
-    if kind == 'followers':
-        people = User.objects.filter(following__following=profile_user)
-    else:
-        people = User.objects.filter(followers__follower=profile_user)
-    people = people.exclude(id__in=hidden).select_related('profile').distinct()
-    following_ids = set(Follow.objects.filter(follower=request.user).values_list('following_id', flat=True))
+
+    i_follow = set(Follow.objects.filter(follower=me).values_list('following_id', flat=True))
+    if profile_user.profile.is_private and profile_user != me and profile_user.id not in i_follow:
+        return redirect('profile', username=profile_user.username)
+
+    follower_ids = set(Follow.objects.filter(following=profile_user).values_list('follower_id', flat=True))
+    following_ids = set(Follow.objects.filter(follower=profile_user).values_list('following_id', flat=True))
+    mutual_ids = follower_ids & i_follow
+    requested = set(FollowRequest.objects.filter(requester=me).values_list('target_id', flat=True))
+
+    def build(ids):
+        users = User.objects.filter(id__in=ids).exclude(id__in=hidden).select_related('profile')
+        rows = []
+        for u in users:
+            if u.id == me.id:
+                state = 'me'
+            elif u.id in i_follow:
+                state = 'following'
+            elif u.id in requested:
+                state = 'requested'
+            else:
+                state = 'none'
+            rows.append({'user': u, 'state': state})
+        rows.sort(key=lambda r: (r['state'] != 'me', r['state'] != 'following', r['user'].username.lower()))
+        return rows
+
+    followers_rows = build(follower_ids)
+    following_rows = build(following_ids)
+    mutual_rows = build(mutual_ids)
     return render(request, 'core/follow_list.html', {
         'profile_user': profile_user,
         'kind': kind,
-        'people': people,
-        'following_ids': following_ids,
+        'followers_rows': followers_rows,
+        'following_rows': following_rows,
+        'mutual_rows': mutual_rows,
+        'followers_n': len(followers_rows),
+        'following_n': len(following_rows),
+        'mutual_n': len(mutual_rows),
     })
 @login_required
 @require_POST

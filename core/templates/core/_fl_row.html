@@ -1,0 +1,18 @@
+<div class="fl-row {% if r.state == 'me' %}is-me{% endif %}" data-name="{{ r.user.username|lower }} {{ r.user.profile.full_name|lower }}">
+    <a href="{% url 'profile' r.user.username %}" class="fl-left">
+        <span class="eared sm">
+            <span class="convo-av fl-av">
+                {% if r.user.profile.avatar %}<img src="{{ r.user.profile.avatar.url }}" alt="">{% else %}{{ r.user.username|first|upper }}{% endif %}
+            </span>
+        </span>
+        <span class="fl-info">
+            <span class="fl-name">{{ r.user.username }}{% if r.state == 'me' %} <i class="fl-you">You</i>{% endif %}</span>
+            <span class="fl-sub">{% if r.user.profile.full_name %}{{ r.user.profile.full_name|truncatechars:32 }}{% elif r.user.profile.bio %}{{ r.user.profile.bio|truncatechars:32 }}{% else %}Connectly member{% endif %}</span>
+        </span>
+    </a>
+    {% if r.state != 'me' %}
+    <button type="button" class="fl-btn {% if r.state == 'following' or r.state == 'requested' %}on{% endif %}" data-username="{{ r.user.username }}">
+        {% if r.state == 'following' %}Following{% elif r.state == 'requested' %}Requested{% else %}Follow{% endif %}
+    </button>
+    {% endif %}
+</div>
